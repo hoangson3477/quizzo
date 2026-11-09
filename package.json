@@ -1,1 +1,15 @@
-{"name":"quizzo","version":"1.0.0","private":true,"description":"Vietnamese quiz experience","scripts":{"dev":"node preview.cjs","start":"node preview.cjs","check":"node --check dist/app.js"}}
+{
+  "name": "quizzo",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vietnamese multiplayer quiz with server-authoritative rooms",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "dev": "node server/index.mjs",
+    "start": "node server/index.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/check.mjs",
+    "build": "node scripts/build.mjs"
+  }
+}

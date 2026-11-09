@@ -1,0 +1,24 @@
+import { RoomService } from './rooms.mjs';
+import { D1RoomRepository } from './repository.mjs';
+import { quizzes } from './quizzes.mjs';
+import { handleApi, json } from './api.mjs';
+import assets from './assets.mjs';
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) {
+      if (!env.DB) return json({ error: 'Chưa kết nối được cơ sở dữ liệu phòng chơi.' }, 503);
+      return handleApi(request, new RoomService(new D1RoomRepository(env.DB), quizzes), quizzes);
+    }
+    if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405 });
+    const asset = assets[url.pathname === '/' ? '/index.html' : url.pathname];
+    if (!asset) return new Response('Not found', { status: 404 });
+    return new Response(request.method === 'HEAD' ? null : asset.body, {
+      headers: {
+        'Content-Type': asset.type, 'Cache-Control': 'no-cache',
+        'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'SAMEORIGIN'
+      }
+    });
+  }
+};
