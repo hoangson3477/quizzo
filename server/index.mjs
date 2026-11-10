@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
@@ -12,18 +12,20 @@ import { sqliteAdapter } from './sqlite-adapter.mjs';
 import { AccountService } from './accounts.mjs';
 import { LibraryService } from './library.mjs';
 import { migrateLocal } from './migrations.mjs';
+import { supabaseGateway } from './supabase-gateway.mjs';
+import { importFromLegacySource } from './legacy-source.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const publicRoot = path.join(root, 'public');
+if(existsSync(path.join(root,'.env.local')))process.loadEnvFile(path.join(root,'.env.local'));
+const useSupabase=process.env.QUIZZO_BACKEND==='supabase';
 const port = Number(process.env.PORT || 4173);
 mkdirSync(path.join(root, '.data'), { recursive: true });
-const db = new DatabaseSync(process.env.QUIZZO_DB || path.join(root, '.data/quizzo.sqlite'));
-db.exec('PRAGMA journal_mode = WAL');
-db.exec('PRAGMA foreign_keys = ON');
-migrateLocal(db, root);
-const service = new RoomService(new SqliteRoomRepository(db), quizzes);
-const contentDb = sqliteAdapter(db);
-const services = { accounts: new AccountService(contentDb), library: new LibraryService(contentDb) };
+const db = useSupabase?null:new DatabaseSync(process.env.QUIZZO_DB || path.join(root, '.data/quizzo.sqlite'));
+if(db){db.exec('PRAGMA journal_mode = WAL');db.exec('PRAGMA foreign_keys = ON');migrateLocal(db,root);}
+const service = db?new RoomService(new SqliteRoomRepository(db), quizzes):null;
+const contentDb = db?sqliteAdapter(db):null;
+const services = db?{accounts:new AccountService(contentDb),library:new LibraryService(contentDb)}:{};
 const addresses = Object.values(os.networkInterfaces()).flat()
   .filter(a => a && a.family === 'IPv4' && !a.internal)
   .map(a => `http://${a.address}:${port}`);
@@ -42,7 +44,18 @@ const server = http.createServer(async (incoming, outgoing) => {
       }
       const options = { method: incoming.method, headers: { ...incoming.headers, 'cf-connecting-ip': incoming.socket.remoteAddress || 'local' } };
       if (!['GET', 'HEAD'].includes(incoming.method)) options.body = Buffer.concat(chunks);
-      const response = await handleApi(new Request(requestUrl, options), service, quizzes, addresses, services);
+      const apiRequest=new Request(requestUrl,options);
+      if(useSupabase&&requestUrl.pathname==='/api/migration/legacy'){
+        const oldPath=process.env.QUIZZO_DB||path.join(root,'.data/quizzo.sqlite');
+        let response;
+        if(!existsSync(oldPath))response=new Response(JSON.stringify({error:'Không có cơ sở dữ liệu local cũ trên máy này.'}),{status:404,headers:{'Content-Type':'application/json'}});
+        else{const oldDb=new DatabaseSync(oldPath);try{response=await importFromLegacySource(apiRequest,process.env,sqliteAdapter(oldDb),'local');}finally{oldDb.close();}}
+        const responseHeaders=Object.fromEntries(response.headers),cookies=response.headers.getSetCookie();
+        if(cookies.length)responseHeaders['set-cookie']=cookies;
+        outgoing.writeHead(response.status,responseHeaders);
+        outgoing.end(Buffer.from(await response.arrayBuffer()));return;
+      }
+      const response = useSupabase?await supabaseGateway(apiRequest,process.env,addresses):await handleApi(apiRequest, service, quizzes, addresses, services);
       outgoing.writeHead(response.status, Object.fromEntries(response.headers));
       outgoing.end(Buffer.from(await response.arrayBuffer()));
       return;
@@ -75,6 +88,6 @@ server.listen(port, '0.0.0.0', () => {
   for (const address of addresses) console.log(`   Điện thoại cùng Wi-Fi: ${address}`);
   console.log('   Giữ cửa sổ này mở. Ctrl+C để dừng.\n');
 });
-function shutdown() { server.close(() => { db.close(); process.exit(0); }); server.closeAllConnections(); }
+function shutdown() { server.close(() => { db?.close(); process.exit(0); }); server.closeAllConnections(); }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

@@ -9,6 +9,12 @@ export function json(value, status = 200) {
 }
 
 export async function handleApi(request, service, catalog, network = null, services = {}) {
+  const response=await handleApiCore(request,service,catalog,network,services);
+  if(services.accounts?.pendingToken!==undefined)response.headers.set('Set-Cookie',sessionCookie(services.accounts.pendingToken,new URL(request.url).protocol==='https:'));
+  return response;
+}
+
+async function handleApiCore(request, service, catalog, network = null, services = {}) {
   const url = new URL(request.url);
   const path = url.pathname;
   try {
@@ -26,7 +32,7 @@ export async function handleApi(request, service, catalog, network = null, servi
       if (request.headers.get('x-quizzo-user') && request.headers.get('x-quizzo-user') !== user.id) throw new GameError('Tài khoản vừa thay đổi. Hãy tải lại trang.', 409, 'ACCOUNT_CHANGED');
       return json(await library.get(user.id, libraryMatch[1]));
     }
-    if (request.method === 'GET' && path === '/api/health') return json({ ok: true, multiplayer: true, network });
+    if (request.method === 'GET' && path === '/api/health') return json({ ok: true, multiplayer: true, network, authProvider:services.provider||'legacy' });
     if (request.method === 'GET' && path === '/api/quizzes') {
       return json(catalog.map(quiz => ({ ...quiz, plays: 'Mẫu', rating: 'Mẫu', questions: quiz.questions.map(() => ({})) })));
     }
@@ -56,6 +62,7 @@ export async function handleApi(request, service, catalog, network = null, servi
         }
         const address = request.headers.get('cf-connecting-ip') || 'unknown';
         const result = path.endsWith('register') ? await accounts.register(body, address) : await accounts.login(body, address);
+        if(result.confirmationRequired)return json({user:null,confirmationRequired:true},201);
         const response = json({ user: result.user }, path.endsWith('register') ? 201 : 200);
         response.headers.set('Set-Cookie', sessionCookie(result.token, url.protocol === 'https:'));
         return response;

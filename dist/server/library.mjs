@@ -31,7 +31,7 @@ export function validateDocument(input) {
   return { title, description, category, status, questions };
 }
 
-function present(row, questions) {
+export function present(row, questions) {
   return { id: row.id, title: row.title, desc: row.description, category: row.category, status: row.status,
     version: row.version, createdAt: row.created_at, updatedAt: row.updated_at, deletedAt: row.deleted_at,
     questions, questionCount: row.question_count ?? questions.length, serverStored: true,

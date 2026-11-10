@@ -1,4 +1,5 @@
 let currentUser = null, libraryFilter = 'all', librarySort = 'updated', libraryLoading = false, libraryError = '', libraryGeneration = 0;
+let authProvider='legacy',legacySource='online';
 const legacyQuizzes = read('quizzo-custom', []);
 const newQuizId = () => 'q_' + makeId().replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 
@@ -6,7 +7,7 @@ async function accountApi(path, body) {
   const headers = { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) };
   if (currentUser) headers['X-Quizzo-User'] = currentUser.id;
   let response;
-  try { response = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(12000) }); }
+  try { response = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(path.startsWith('/api/migration/')?60000:20000) }); }
   catch { throw new Error('Chưa kết nối được máy chủ. Nội dung đang soạn vẫn được giữ trên thiết bị này.'); }
   let data;
   try { data = await response.json(); } catch { throw new Error('Máy chủ trả về dữ liệu không hợp lệ.'); }
@@ -37,9 +38,9 @@ function authDialog(register = false) {
     <p>Quiz của bạn được lưu trên máy chủ và đồng bộ khi đăng nhập cùng tài khoản.</p>
     <form id="auth-form" data-register="${register}">
       ${register ? '<label for="auth-name">Tên hiển thị</label><input class="field" id="auth-name" maxlength="50" required autocomplete="name" placeholder="Tên mọi người gọi bạn">' : ''}
-      <label for="auth-username">Tên đăng nhập</label><input class="field" id="auth-username" pattern="[a-zA-Z0-9_]{3,30}" minlength="3" maxlength="30" required autocomplete="username" placeholder="Ví dụ: minh_anh">
+      ${authProvider==='supabase'?'<label for="auth-email">Email</label><input class="field" type="email" id="auth-email" maxlength="254" required autocomplete="email" placeholder="ban@example.com">':'<label for="auth-username">Tên đăng nhập</label><input class="field" id="auth-username" pattern="[a-zA-Z0-9_]{3,30}" minlength="3" maxlength="30" required autocomplete="username" placeholder="Ví dụ: minh_anh">'}
       <label for="auth-password">Mật khẩu${register ? ' (ít nhất 12 ký tự)' : ''}</label><input class="field" id="auth-password" type="password" ${register ? 'minlength="12"' : ''} maxlength="128" required autocomplete="${register ? 'new-password' : 'current-password'}">
-      ${register ? '<p class="sample-note">Dùng tên đăng nhập thay cho email. Bản này chưa có khôi phục mật khẩu qua email.</p>' : ''}
+      ${register ? `<p class="sample-note">${authProvider==='supabase'?'Supabase có thể gửi email xác nhận. Xác nhận xong, quay lại trang này để đăng nhập.':'Dùng tên đăng nhập thay cho email. Bản này chưa có khôi phục mật khẩu qua email.'}</p>` : ''}
       <p id="auth-error" class="error" role="alert"></p><button class="btn auth-submit" type="submit">${register ? 'Tạo tài khoản' : 'Đăng nhập'}</button>
     </form><p class="auth-alternate">${register ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} <button class="text-link" data-action="${register ? 'login' : 'register'}">${register ? 'Đăng nhập' : 'Đăng ký'}</button></p>`);
 }
@@ -50,7 +51,8 @@ async function submitAuth() {
   const register = form.dataset.register === 'true';
   button.disabled = true; button.textContent = 'Đang kết nối…';
   try {
-    const result = await accountApi('/api/auth/' + (register ? 'register' : 'login'), { username: $('#auth-username').value, password: $('#auth-password').value, ...(register ? { displayName: $('#auth-name').value } : {}) });
+    const result = await accountApi('/api/auth/' + (register ? 'register' : 'login'), { ...(authProvider==='supabase'?{email:$('#auth-email').value}:{username:$('#auth-username').value}), password: $('#auth-password').value, ...(register ? { displayName: $('#auth-name').value } : {}) });
+    if(result.confirmationRequired){$('#auth-error').textContent='Kiểm tra email để xác nhận tài khoản (nếu email đã đăng ký, hãy đăng nhập). Xác nhận xong quay lại trang này đăng nhập.';return;}
     currentUser = result.user; custom = []; closeModal(); page = 'library'; libraryFilter = 'all'; search = '';
     await refreshLibrary(true); toast('Đã đăng nhập. Thư viện riêng của bạn đã sẵn sàng.');
   } catch (error) { if ($('#auth-error')) $('#auth-error').textContent = error.message; }
@@ -75,6 +77,7 @@ function libraryPage() {
     ${libraryError ? `<div class="library-notice error" role="alert">${esc(libraryError)} <button class="text-link" data-action="refresh-library">Thử tải lại</button></div>` : ''}
     ${pending ? `<div class="library-notice">✍ Có nội dung đang soạn trên thiết bị này. <button class="text-link" data-action="resume-draft">Tiếp tục soạn</button></div>` : ''}
     ${legacyQuizzes.length ? `<div class="library-notice">📦 Có ${legacyQuizzes.length} quiz từ phiên bản cũ trên trình duyệt. <button class="text-link" data-action="migrate-local">Chọn quiz để chuyển vào tài khoản</button></div>` : ''}
+    ${authProvider==='supabase'?'<div class="library-notice">Đã có thư viện trước khi chuyển sang Supabase? <button class="text-link" data-action="legacy-account">Chuyển quiz từ tài khoản cũ</button></div>':''}
     <div class="library-toolbar"><div class="chips">${[['all','Tất cả',active.length],['ready','Sẵn sàng',active.filter(q => q.status === 'ready').length],['draft','Bản nháp',active.filter(q => q.status === 'draft').length],['trash','Thùng rác',trash.length]].map(([key,label,count]) => `<button class="chip ${libraryFilter === key ? 'active' : ''}" data-action="library-filter" data-id="${key}">${label} <span>${count}</span></button>`).join('')}</div>
       <button class="text-link" data-action="refresh-library">↻ Làm mới</button></div>
     <div class="library-search-row"><label class="search">${icon('search')}<input id="search-input" placeholder="Tìm theo tên hoặc chủ đề…" aria-label="Tìm bộ câu hỏi" value="${esc(search)}"></label><select class="field" id="library-sort" aria-label="Sắp xếp quiz"><option value="updated" ${librarySort === 'updated' ? 'selected' : ''}>Sửa gần nhất</option><option value="created" ${librarySort === 'created' ? 'selected' : ''}>Tạo gần nhất</option><option value="title" ${librarySort === 'title' ? 'selected' : ''}>Tên A → Z</option></select><button class="btn secondary" data-action="import-json">Nhập JSON</button><input type="file" id="quiz-import-file" accept="application/json,.json" hidden></div>
@@ -139,4 +142,24 @@ async function importQuizFile(file) {
   draft = { ...data.quiz, id: newQuizId(), version: undefined, serverStored: false, status: 'draft' };
   if (typeof draft.title!=='string' || draft.title.length>80 || !Array.isArray(draft.questions) || draft.questions.length > 30 || draft.questions.some(q => !q || typeof q.text!=='string' || q.text.length>240 || !Array.isArray(q.answers) || q.answers.length !== 4 || q.answers.some(a=>typeof a!=='string'||a.length>120) || (q.image && (!/^https?:\/\//i.test(q.image) || (()=>{try{const url=new URL(q.image);return !!(url.username||url.password);}catch{return true;}})())))) throw new Error('Cấu trúc câu hỏi chưa đúng (tối đa 30 câu, bốn đáp án/câu; ảnh dùng URL http/https).');
   draftIndex = 0; renderEditor(); backupDraft();
+}
+
+function legacyAccountDialog(){
+  modal(`${modalHead('Chuyển thư viện tài khoản cũ')}<p>Đăng nhập cũ được xác minh tại máy chủ cũ, không chuyển mật khẩu sang Supabase. Quiz sẽ được sao chép vào tài khoản email hiện tại; dữ liệu gốc không bị xóa.</p><form id="legacy-account-form"><input type="hidden" id="legacy-source" value="${legacySource}"><p>Đang chuyển thư viện từ bản <strong>${legacySource==='local'?'local':'online'}</strong> trước Supabase. Mở địa chỉ tương ứng nếu muốn chuyển nguồn còn lại.</p><label for="legacy-username">Tên đăng nhập cũ</label><input class="field" id="legacy-username" required maxlength="30" autocomplete="off"><label for="legacy-password">Mật khẩu cũ</label><input class="field" type="password" id="legacy-password" required maxlength="128" autocomplete="off"><p id="legacy-progress" class="sample-note" role="status"></p><button class="btn auth-submit" type="submit">Xác minh và chuyển quiz</button></form>`);
+}
+
+async function transferLegacyAccount(){
+  const button=$('#legacy-account-form button[type="submit"]');if(button.disabled)return;
+  button.disabled=true;
+  const body={source:$('#legacy-source').value,username:$('#legacy-username').value,password:$('#legacy-password').value};
+  let offset=0;
+  try{
+    while(true){
+      const result=await accountApi('/api/migration/legacy',{...body,offset});
+      if($('#legacy-progress'))$('#legacy-progress').textContent=`Đã xử lý ${result.nextOffset}/${result.total} quiz…`;
+      if(result.complete)break;offset=result.nextOffset;
+    }
+    closeModal();await refreshLibrary(true);toast('Đã chuyển thư viện. Quiz trong thùng rác cũ vẫn ở thùng rác.');
+  }catch(error){if($('#legacy-progress'))$('#legacy-progress').textContent=error.message+' Bạn có thể thử lại mà không tạo bản trùng.';}
+  finally{if(button.isConnected)button.disabled=false;}
 }

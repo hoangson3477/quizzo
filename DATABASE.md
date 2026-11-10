@@ -1,65 +1,68 @@
-# Cơ sở dữ liệu và quản lý quiz — Quizzo 3.0
-
-Ngày: 11/11/2026.
+# Cơ sở dữ liệu — Quizzo 4.0
 
 ## Nơi lưu dữ liệu
 
-- Local: SQLite tại `.data/quizzo.sqlite`, có WAL và khóa ngoại. `.data/` không đưa vào Git.
-- Online: D1 binding `DB` hiện có của Sites. Cấu trúc giống local, nhưng dữ liệu độc lập.
-- Trình duyệt: mục yêu thích, lịch sử chơi, quiz cũ và bản soạn dự phòng. Không lưu mật khẩu hay token đăng nhập tài khoản ở localStorage.
+Supabase project `uxveisnboqjwkwmcpefz`: PostgreSQL lưu quiz/câu hỏi/phòng chơi; Supabase Auth quản lý email, mật khẩu và phiên. Local và online kết nối cùng project. Mỗi người có thư viện riêng.
 
-## Các bảng
+SQLite `.data/quizzo.sqlite` và D1 `DB` giữ nguồn dữ liệu 3.0 để xác thực tài khoản cũ khi chuyển quiz. Không ghi tài khoản, quiz hoặc phòng mới vào hai nguồn này khi `QUIZZO_BACKEND=supabase`.
 
-| Bảng | Vai trò | Liên kết / chỉ mục |
+Yêu thích, lịch sử, bản soạn dự phòng và quiz chưa chuyển vẫn ở trình duyệt. Không lưu token đăng nhập tài khoản trong localStorage. Bấm lưu mới đồng bộ bản soạn lên máy chủ.
+
+## Các bảng và quyền
+
+| Bảng | Vai trò | Quyền trình duyệt |
 | --- | --- | --- |
-| `users` | Tên đăng nhập duy nhất, tên hiển thị, mật khẩu đã băm | Khóa `id`, unique `username` |
-| `sessions` | Băm token phiên và hạn dùng | Tham chiếu `users`, chỉ mục user |
-| `auth_limits` | Giới hạn thử đăng nhập và đăng ký giữa các phiên máy chủ | Khóa đã băm, số lượt, thời hạn |
-| `quizzes` | Chủ sở hữu, tiêu đề, mô tả, chủ đề, trạng thái, phiên bản, thời điểm xóa | Tham chiếu `users`; chỉ mục owner/state/time; unique owner/origin |
-| `quiz_questions` | Thứ tự và nội dung từng câu, đáp án, thời gian, ảnh | Khóa ghép quiz/position, tham chiếu `quizzes` |
-| `rooms` | Bản chụp trận, người chơi, đáp án, điểm | Bảng cũ được giữ nguyên |
-| `local_schema_migrations` | Migration đã áp dụng ở local | Chỉ dùng trên Node local; D1 do Sites quản lý |
+| `auth.users` | Tài khoản email, do Supabase Auth quản lý | Qua Auth API |
+| `quizzo_quizzes` | Owner, metadata, trạng thái, version, origin, thùng rác | Chỉ SELECT của chính mình qua RLS |
+| `quizzo_questions` | Thứ tự và JSONB từng câu hỏi | Chỉ SELECT của chủ quiz qua RLS |
+| `quizzo_rooms` | Bản chụp phòng, token người chơi, điểm, hạn dùng | Không đọc/ghi trực tiếp; Edge kiểm tra token phòng |
+| `quizzo_legacy_users`, `quizzo_legacy_quizzes`, `quizzo_rate_limits` | Bảng dự phòng của phương án chuyển ban đầu; hiện rỗng và không sử dụng | Không có quyền truy cập |
 
-`quiz_questions.payload` là JSON cho nội dung một câu. Thứ tự, quan hệ với quiz và chỉ mục được giữ trong cột riêng; một lần lưu quiz/câu hỏi nằm trong cùng giao dịch.
+RLS bật trên toàn bộ bảng public. Không cấp INSERT/UPDATE/DELETE quiz trực tiếp cho anon/authenticated. Ghi qua `quizzo_save_quiz` và `quizzo_trash_quiz`: kiểm tra `auth.uid()`, owner, dữ liệu và version trong giao dịch; cố định `search_path`; không cấp execute cho anon/PUBLIC. Hai hàm SECURITY DEFINER này được cố ý cấp cho authenticated; advisor vẫn báo mục cần rà soát. Bảng backend không có policy là deny mặc định có chủ đích.
 
-## Quyền truy cập và đăng nhập
+## Đường đi của yêu cầu
 
-- Đăng ký/đăng nhập bằng tên người dùng; người tham gia phòng và người chơi bộ mẫu không bắt buộc có tài khoản.
-- Mật khẩu dùng PBKDF2-SHA256, 100.000 vòng, muối ngẫu nhiên riêng cho từng mật khẩu. Hash có nhãn phiên bản để có thể nâng cấp sau. Số vòng được chọn theo giới hạn của runtime Workers hiện tại; đây chưa phải kiểm toán bảo mật cho một dịch vụ công khai quy mô lớn.
-- Token phiên là 32 byte ngẫu nhiên, trong cookie `HttpOnly; SameSite=Lax`; thêm `Secure` khi dùng HTTPS. Cơ sở dữ liệu chỉ lưu SHA-256 của token. Phiên hết hạn sau 30 ngày; đăng xuất thu hồi phiên hiện tại.
-- Đăng nhập có giới hạn theo tên người dùng và nguồn truy cập; đăng ký giới hạn theo nguồn. Các bộ đếm nằm trong DB, không mất khi khởi động lại.
-- API lấy user từ phiên, không tin owner gửi từ trình duyệt. Đọc/sửa/xóa/khôi phục/nhân bản đều lọc chủ sở hữu ở máy chủ. Mã quiz của tài khoản khác trả 404.
-- API sửa dùng JSON và kiểm tra Origin khi trình duyệt gửi. `X-Quizzo-User` phát hiện đổi tài khoản ở tab khác, không phải thông tin cấp quyền.
-- Chưa có email xác minh, quên mật khẩu, đổi mật khẩu, xóa tài khoản, quản trị người dùng hoặc SSO. Quyền được mở trang online vẫn là quyền Sites hiện có; tạo tài khoản Quizzo không mở quyền đó.
+```text
+Browser → Node local / Sites Worker → Supabase Edge quizzo-api
+                                      ├─ Auth: xác minh user, làm mới phiên
+                                      ├─ Library: JWT của user → RLS / RPC
+                                      └─ Room: khóa nội bộ Edge → PostgreSQL
+```
 
-## Lưu, xung đột và thùng rác
+`quizzo-api` giữ native JWT verification bật. Gateway gửi signed legacy **anon JWT** trong Authorization cho cổng Edge và publishable key trong apikey. Đây không phải quyền đăng nhập user; thư viện vẫn cần Supabase Auth hợp lệ. Khóa service-role chỉ dùng biến môi trường nội bộ sẵn có của Supabase Edge, không nằm trong repo, trình duyệt, Node local hay Sites.
 
-1. Bản nháp cho phép ô câu hỏi/đáp án chưa điền. Trạng thái sẵn sàng yêu cầu từ 1–30 câu hoàn chỉnh, bốn đáp án/câu, một đáp án đúng, thời gian 5–120 giây và URL ảnh hợp lệ nếu có.
-2. Quiz đã lưu có `version`. Sửa phải gửi đúng version; máy chủ tăng version sau ghi thành công.
-3. Cập nhật metadata và toàn bộ câu hỏi nằm trong một batch giao dịch. Dấu `writer` riêng của thao tác chặn mọi ghi câu hỏi nếu bước cập nhật version thất bại. Không có tình huống metadata của tab A ghép với câu hỏi tab B.
-4. Bản đang soạn được giữ tại trình duyệt theo tài khoản/quiz. Khi xung đột, giao diện không ghi đè và cho lưu thành bản sao. Bản dự phòng cục bộ không thay cho việc bấm lưu vào DB.
-5. Xóa là soft delete (`deleted_at`), có thể khôi phục. Bản này không có endpoint xóa vĩnh viễn hay tự dọn thùng rác.
-6. Chuyển dữ liệu cũ dùng `origin_key` unique theo owner để retry không tạo trùng; có thể khôi phục bản đã chuyển trong thùng rác nếu nó từng bị xóa.
+Cookie tài khoản chứa access/refresh token, dùng `HttpOnly; SameSite=Lax; Secure` trên HTTPS; local HTTP bỏ Secure. Mỗi request xác minh user bằng Auth API; access token hết hạn được refresh và cập nhật cookie. Không tin user/owner do trình duyệt khai báo. Mutation kiểm tra Origin cùng website.
 
-## Quiz trong phòng chơi
+## Lưu quiz và phòng
 
-Khi tạo phòng từ thư viện, máy chủ xác thực chủ sở hữu, kiểm tra quiz sẵn sàng rồi sao chụp nội dung vào phòng. Mọi thay đổi của quiz gốc, kể cả đưa vào thùng rác, không làm đổi trận đã tạo. Đáp án của quiz riêng không xuất hiện trong danh mục công khai.
+- Bản nháp cho phép nội dung chưa hoàn thiện. Quiz sẵn sàng có 1–30 câu, bốn đáp án/câu, một đáp án đúng, thời gian 5–120 giây; ảnh là URL http/https.
+- Một lần lưu thay metadata và toàn bộ câu hỏi trong cùng giao dịch. Version cũ bị từ chối 409; trình soạn giữ nội dung và cho lưu bản sao. Giới hạn 500 quiz/tài khoản, gồm thùng rác.
+- Xóa là soft delete, có khôi phục; chưa có xóa vĩnh viễn. Owner/origin unique giúp chuyển lại không tạo trùng.
+- Phòng lưu bản chụp quiz; sửa/xóa quiz gốc không đổi trận. Thao tác cần token host/player, ghi compare-and-swap version. Hạn phòng 4 giờ được kiểm tra khi truy cập; chưa có lịch tự dọn hàng hết hạn.
+- Polling khoảng 700 ms; điểm và hạn giờ do máy chủ quyết định. Chưa đo tải PostgreSQL production với nhiều phòng đồng thời.
 
-## Migration và sao lưu
+## Chuyển quiz 3.0
 
-- `0000_quizzo_rooms` là baseline đã có, không sửa.
-- `0001_accounts_library` chỉ thêm bảng/chỉ mục mới. Không sửa payload của các phòng cũ.
-- Local đọc journal và áp dụng các migration chưa chạy trong giao dịch, có bảng ghi nhận. Máy chủ 2.x đã có bảng rooms được ghi nhận baseline trước khi áp dụng phần mới.
-- Online do Sites áp dụng migration trước khi đưa Worker mới lên. Migration đã áp dụng không sửa lại; thay đổi schema tiếp theo phải thêm migration mới.
-- Sao lưu local đơn giản: dừng máy chủ rồi sao chép toàn bộ thư mục `.data/` đến nơi an toàn. Không chỉ sao chép tệp SQLite khi máy chủ còn chạy và WAL còn đang ghi.
-- Xuất JSON chỉ sao lưu từng quiz, không phải bản sao tài khoản, mật khẩu, phiên hay toàn bộ cơ sở dữ liệu.
-- Quay lại bản phần mềm cũ không tự xóa bảng mới. Bản cũ sẽ không có giao diện tài khoản/thư viện; giữ DB và quay lại bản 3.0 để sử dụng dữ liệu mới.
+Tạo tài khoản email mới, xác nhận email nếu Supabase yêu cầu, đăng nhập rồi chọn **Chuyển quiz từ tài khoản cũ**. Thực hiện tại local để lấy SQLite của máy này, tại online để lấy D1 cũ. Hai nguồn cũ vốn độc lập.
+
+Nguồn cũ xác thực username/password ngay tại nguồn. Chỉ nội dung quiz được gửi tới Supabase bằng JWT tài khoản mới. Không xuất password hash, phiên cũ hoặc token phòng. Mỗi lô tối đa 10 quiz; cookie chuyển tạm thời chỉ ở nguồn, HttpOnly và thu hồi khi hoàn tất. Chuyển lại không tạo trùng, giữ trạng thái thùng rác. Không xóa dữ liệu gốc. Phòng đang mở từ 3.0 phải tạo lại.
+
+## Cấu hình và vận hành
+
+- Node 22.13+ đọc `.env.local` bị Git bỏ qua. Dùng `.env.example` và `scripts/configure-supabase.mjs` (JSON qua stdin) để thiết lập URL, publishable key, signed anon JWT và `QUIZZO_BACKEND=supabase`. Script từ chối JWT có role khác anon.
+- Sites giữ bốn biến tương ứng trong runtime environment; deploy lại để áp dụng. D1 binding được giữ để chuyển nguồn cũ.
+- Edge source: `supabase/functions/quizzo-api/index.ts` và các module server được đóng gói cùng. Luôn deploy với `verify_jwt: true` và import map `deno.json`.
+- Migrations PostgreSQL ở `supabase/migrations/`; chỉ thêm migration mới khi đổi schema. Drizzle migrations chỉ còn cho nguồn D1 cũ.
+- Trong Supabase **Authentication → URL Configuration**, đặt Site URL là địa chỉ Quizzo online; thêm địa chỉ online và `http://localhost:4173` vào Redirect URLs. Nếu dùng LAN, thêm origin LAN tương ứng. Xác nhận email vẫn có hiệu lực nếu trang chuyển về chưa đúng; quay lại Quizzo để đăng nhập.
+- Dịch vụ gửi mail mặc định của Supabase bị giới hạn. Cấu hình SMTP trước khi mở đăng ký rộng. Giữ xác minh email. Giao diện hiện chưa có quên/đổi mật khẩu, SSO hay xóa tài khoản.
+- Không thu hồi signed anon JWT đang dùng cho native Edge gate khi chưa thay cơ chế gateway. Publishable key không phải JWT. Không dùng service-role/Secret key thay cho nó.
+- Xuất JSON sao lưu từng quiz. Backup/khôi phục toàn PostgreSQL phụ thuộc cấu hình/gói Supabase; chưa diễn tập phục hồi. Giữ SQLite/D1 cũ đến khi xác nhận chuyển đủ.
+- Quyền mở trang Sites vẫn độc lập với tài khoản Quizzo; thay DB không thay đối tượng được xem trang.
 
 ## Kiểm chứng
 
-- Test tự động bao gồm phân quyền hai tài khoản, cookie, hết hạn/thu hồi phiên, rate limit, CRUD, nháp/sẵn sàng, khôi phục, batch đồng thời, chuyển dữ liệu idempotent và bản chụp phòng.
-- Test Worker dùng giao diện D1 với SQLite thật và cả migration để kiểm tra đăng ký, lưu quiz, đọc lại và tạo phòng từ quiz đã lưu.
-- Đã thử trình duyệt local: đăng ký; lưu nháp; hoàn thiện; nhân bản; xóa/khôi phục; hai tab sửa xung đột rồi lưu bản sao; xuất/nhập JSON; đăng xuất/đăng nhập; chơi solo quiz trong DB. Dữ liệu và phiên được giữ sau khi khởi động lại máy chủ local.
-- Cần kiểm tra thêm thao tác trên điện thoại thật, tải nhiều tài khoản và quy trình phục hồi toàn bộ DB trong môi trường vận hành. Bản này chưa mở thư viện công khai hoặc cho người khác cộng tác sửa quiz.
+- 39 tests: trò chơi, phân quyền, xung đột, cookie, refresh, xác nhận email, gateway và chuyển nguồn cũ. Test chuyển nguồn xác nhận không có password/hash/session cũ trong request đi Supabase.
+- SQL thực chạy trong giao dịch rollback: owner lưu/đọc được, tài khoản khác không đọc câu hỏi hoặc xóa được; stale version/nội dung sai bị từ chối; authenticated không đọc phòng.
+- Trận thử trên Edge/PostgreSQL thật: tạo phòng, tham gia, câu hỏi, điểm, kết quả và đóng phòng. Không gửi email đăng ký trong QA. Cần người dùng thử xác nhận email và chuyển tài khoản thật.
 
-Tài liệu nền tảng: [D1 batch transactions](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch), [giới hạn PBKDF2 trong workerd](https://github.com/cloudflare/workerd/issues/1346).
+Advisor có ghi nhận có chủ đích: [authenticated SECURITY DEFINER](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable), [backend tables không có policy](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy). Đây chưa phải kiểm toán bảo mật.

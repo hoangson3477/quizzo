@@ -39,6 +39,7 @@ async function handleAction(button) {
     case 'export-quiz': await exportQuiz(id); break;
     case 'import-json': $('#quiz-import-file').click(); break;
     case 'migrate-local': migrateLocalDialog(); break;
+    case 'legacy-account': legacyAccountDialog(); break;
     case 'resume-draft': resumeDraft(); break;
     case 'recover-draft': resumeDraft(id); break;
     case 'save-draft': await saveQuiz('draft'); break;
@@ -113,12 +114,13 @@ document.addEventListener('input', event => {
 });
 
 document.addEventListener('submit', async event => {
-  if (!['editor-form', 'join-form', 'pin-form','auth-form','migration-form'].includes(event.target.id)) return;
+  if (!['editor-form', 'join-form', 'pin-form','auth-form','migration-form','legacy-account-form'].includes(event.target.id)) return;
   event.preventDefault();
   try {
     if (event.target.id === 'editor-form') await saveQuiz();
     else if (event.target.id === 'auth-form') await submitAuth();
     else if (event.target.id === 'migration-form') await migrateSelected();
+    else if (event.target.id === 'legacy-account-form') await transferLegacyAccount();
     else if (event.target.id === 'join-form') await joinRoom();
     else joinDialog($('#home-pin').value);
   } catch (error) { toast(error.message); }
@@ -149,6 +151,9 @@ async function initialize() {
   try {
     const [catalog, health] = await Promise.all([api('/api/quizzes', undefined, null), api('/api/health', undefined, null)]);
     quizzes = catalog; networkAddresses = health.network || [];
+    authProvider=health.authProvider||'legacy';
+    legacySource=health.legacySource||'online';
+    if(authProvider==='supabase'&&location.hash.includes('access_token=')){window.history.replaceState(null,'',location.pathname+location.search);toast('Đã quay lại từ xác nhận email. Hãy đăng nhập để tiếp tục.');}
     currentUser = (await accountApi('/api/auth/me')).user;
     await refreshLibrary();
     if (await restoreRoom()) return;

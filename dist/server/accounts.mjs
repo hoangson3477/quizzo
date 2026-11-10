@@ -84,5 +84,6 @@ export function sessionCookie(token, secure = true) {
   return `quizzo_session=${token || ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? SESSION_AGE / 1000 : 0}${secure ? '; Secure' : ''}`;
 }
 export function requestSession(request) {
-  return request.headers.get('cookie')?.match(/(?:^|;\s*)quizzo_session=([a-f0-9]{64})(?:;|$)/)?.[1] || '';
+  return request.headers.get('cookie')?.match(/(?:^|;\s*)quizzo_session=([A-Za-z0-9_-]{20,6000})(?:;|$)/)?.[1] || '';
 }
+

@@ -20,7 +20,7 @@ function collect(folder, prefix = '') {
 }
 collect(path.join(root, 'public'));
 writeFileSync(path.join(output, 'server/assets.mjs'), 'export default ' + JSON.stringify(assets) + ';\n');
-for (const name of ['rooms.mjs', 'repository.mjs', 'quizzes.mjs', 'api.mjs', 'accounts.mjs', 'library.mjs']) copyFileSync(path.join(root, 'server', name), path.join(output, 'server', name));
+for (const name of ['rooms.mjs', 'repository.mjs', 'quizzes.mjs', 'api.mjs', 'accounts.mjs', 'library.mjs','supabase-gateway.mjs','supabase-backend.mjs','legacy-source.mjs']) copyFileSync(path.join(root, 'server', name), path.join(output, 'server', name));
 copyFileSync(path.join(root, 'server/worker.mjs'), path.join(output, 'server/index.js'));
 copyFileSync(path.join(root, '.openai/hosting.json'), path.join(output, '.openai/hosting.json'));
 console.log(`Built Worker with ${Object.keys(assets).length} embedded frontend assets.`);

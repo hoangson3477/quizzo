@@ -21,7 +21,7 @@ function sidebar() {
     `).join('')}
     <div class="sidebar-bottom"><div class="upgrade"><span class="spark">✨</span><h4>Ý tưởng hay, quiz chất!</h4><p>Biến kiến thức của bạn thành<br>cuộc vui cho tất cả mọi người.</p><button data-action="create">Tạo quiz của bạn ${icon('arrow')}</button></div>
       <button class="nav-item" data-action="help">${icon('help')}Trợ giúp & hướng dẫn</button>
-      <div class="profile" role="button" tabindex="0" data-action="account"><span class="avatar">🧑🏻‍🚀</span><div><strong>${esc(currentUser?.displayName || 'Nhà thám hiểm')}</strong><small>${currentUser ? '@'+esc(currentUser.username) : 'Đăng nhập để lưu quiz'}</small></div></div>
+      <div class="profile" role="button" tabindex="0" data-action="account"><span class="avatar">🧑🏻‍🚀</span><div><strong>${esc(currentUser?.displayName || 'Nhà thám hiểm')}</strong><small>${currentUser ? (authProvider==='supabase'?'':'@')+esc(currentUser.username) : 'Đăng nhập để lưu quiz'}</small></div></div>
     </div>
   </aside>`;
 }
@@ -98,4 +98,5 @@ function detail(id) {
     <p class="mode-note">Phòng chơi kết nối nhiều thiết bị. Người dẫn điều khiển câu hỏi, máy chủ chấm điểm và đồng bộ kết quả.</p>
     ${own ? `<div class="quiz-owner-actions"><button data-action="edit" data-id="${esc(id)}">Chỉnh sửa bộ quiz</button><button data-action="delete" data-id="${esc(id)}">Xóa bộ quiz</button></div>` : ''}`);
 }
+
 

@@ -4,3 +4,7 @@ node_modules/
 .data/
 phase1-preview.png
 library-preview.png
+.env
+.env.*
+!.env.example
+supabase-migration-data/
