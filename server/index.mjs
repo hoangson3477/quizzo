@@ -8,6 +8,10 @@ import { RoomService } from './rooms.mjs';
 import { SqliteRoomRepository } from './repository.mjs';
 import { quizzes } from './quizzes.mjs';
 import { handleApi } from './api.mjs';
+import { sqliteAdapter } from './sqlite-adapter.mjs';
+import { AccountService } from './accounts.mjs';
+import { LibraryService } from './library.mjs';
+import { migrateLocal } from './migrations.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const publicRoot = path.join(root, 'public');
@@ -15,7 +19,11 @@ const port = Number(process.env.PORT || 4173);
 mkdirSync(path.join(root, '.data'), { recursive: true });
 const db = new DatabaseSync(process.env.QUIZZO_DB || path.join(root, '.data/quizzo.sqlite'));
 db.exec('PRAGMA journal_mode = WAL');
+db.exec('PRAGMA foreign_keys = ON');
+migrateLocal(db, root);
 const service = new RoomService(new SqliteRoomRepository(db), quizzes);
+const contentDb = sqliteAdapter(db);
+const services = { accounts: new AccountService(contentDb), library: new LibraryService(contentDb) };
 const addresses = Object.values(os.networkInterfaces()).flat()
   .filter(a => a && a.family === 'IPv4' && !a.internal)
   .map(a => `http://${a.address}:${port}`);
@@ -32,9 +40,9 @@ const server = http.createServer(async (incoming, outgoing) => {
         if (size > 120000) { outgoing.writeHead(413); outgoing.end('Payload too large'); return; }
         chunks.push(chunk);
       }
-      const options = { method: incoming.method, headers: incoming.headers };
+      const options = { method: incoming.method, headers: { ...incoming.headers, 'cf-connecting-ip': incoming.socket.remoteAddress || 'local' } };
       if (!['GET', 'HEAD'].includes(incoming.method)) options.body = Buffer.concat(chunks);
-      const response = await handleApi(new Request(requestUrl, options), service, quizzes, addresses);
+      const response = await handleApi(new Request(requestUrl, options), service, quizzes, addresses, services);
       outgoing.writeHead(response.status, Object.fromEntries(response.headers));
       outgoing.end(Buffer.from(await response.arrayBuffer()));
       return;

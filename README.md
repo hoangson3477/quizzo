@@ -21,6 +21,18 @@ Hoặc mở `start-quizzo.cmd` ở thư mục cha. Giữ cửa sổ chạy mở.
 
 ## Test một trận
 
+### Mới trong 3.0 — tài khoản và thư viện riêng
+
+- Vào **Thư viện của tôi → Tạo tài khoản**. Dùng tên đăng nhập 3–30 ký tự (chữ, số, `_`) và mật khẩu ít nhất 12 ký tự. Chưa có khôi phục qua email hoặc SSO.
+- Quiz được lưu trong cơ sở dữ liệu theo tài khoản. Đăng nhập cùng tài khoản trên thiết bị khác, cùng địa chỉ/máy chủ, để mở thư viện đó.
+- Trình soạn có danh sách câu hỏi, nhân bản, di chuyển, mô tả và chủ đề. **Lưu bản nháp** cho nội dung chưa hoàn thiện; **Lưu và sẵn sàng** kiểm tra đầy đủ trước khi chơi.
+- Có tìm kiếm theo tên/chủ đề, sắp xếp, lọc trạng thái, nhân bản quiz, thùng rác và khôi phục. Tối đa 500 bộ mỗi tài khoản, tính cả thùng rác; chưa có xóa vĩnh viễn.
+- Nội dung đang soạn được dự phòng trên thiết bị theo tài khoản. Việc đồng bộ máy chủ xảy ra khi bấm lưu; đây không phải tự lưu máy chủ liên tục.
+- Khi hai tab cùng sửa, phiên bản lưu sau bị chặn nếu đã cũ. Nội dung soạn được giữ lại và có thể lưu thành bản sao.
+- Quiz phiên bản cũ có bước chọn để chuyển vào tài khoản. Không tự gửi dữ liệu; không xóa bản cũ; chuyển lại cùng nguồn không tạo trùng.
+- Xuất/nhập JSON phiên bản 1 để sao lưu. Nhập mở thành bản soạn mới, không tự ghi đè quiz có sẵn.
+- Tài khoản và dữ liệu **local/online độc lập**. Hai địa chỉ local khác nhau trên cùng máy chủ dùng cùng cơ sở dữ liệu nhưng có cookie riêng, nên cần đăng nhập lại. Quyền truy cập trang Sites vẫn do Sites quản lý, tách biệt tài khoản bên trong Quizzo.
+
 ### Mới trong 2.1
 
 - Khi tạo phòng, có thể bật xáo câu, xáo vị trí đáp án và bật/tắt thưởng điểm theo tốc độ. Cài đặt được máy chủ lưu cho từng phòng, giữ khi tải lại và áp dụng cho trận chơi lại. Quiz gốc không bị thay đổi.
@@ -42,8 +54,8 @@ Tải lại đúng tab để khôi phục phiên. Mỗi tab có token riêng; kh
 ## Dữ liệu
 
 - Phòng, câu hỏi và điểm được lưu tại `.data/quizzo.sqlite`, không đưa lên Git. Phòng tồn tại tối đa 4 giờ. Dữ liệu được giữ khi khởi động lại máy chủ.
-- Quiz cá nhân, yêu thích và lịch sử lưu tại `localStorage` của từng địa chỉ website. `localhost` và địa chỉ IP có vùng lưu trữ riêng.
-- Chưa có đăng nhập, thư viện đám mây hoặc tải tệp ảnh lên máy chủ. Có thể thêm ảnh bằng URL http/https.
+- Tài khoản, phiên đăng nhập, quiz và câu hỏi lưu trong SQLite local hoặc D1 online. Quiz không hết hạn theo phòng chơi. Chi tiết tại `DATABASE.md`.
+- Yêu thích, lịch sử, bản soạn dự phòng và quiz cũ chưa chuyển vẫn nằm trong bộ nhớ trình duyệt. Chưa có báo cáo đám mây, khôi phục mật khẩu qua email hoặc tải ảnh trực tiếp; ảnh hiện dùng URL http/https.
 - Nội dung quiz mẫu dùng để thử trải nghiệm. Tác giả trong dữ liệu cũ là minh họa, không phải tài khoản người dùng thật.
 
 ## Cấu trúc

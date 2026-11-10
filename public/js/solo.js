@@ -18,6 +18,7 @@ function gameHeader(label) {
 async function startGame(id) {
   let quiz = getQuiz(id);
   if (!quiz) return toast('Không tìm thấy bộ câu hỏi này.');
+  if (quiz.serverStored) { quiz = await fullQuiz(id); if (quiz.status !== 'ready') return toast('Hoàn thiện quiz và lưu ở trạng thái sẵn sàng trước khi chơi.'); }
   if (!custom.some(item => item.id === id)) quiz = await api('/api/quizzes/' + encodeURIComponent(id) + '/practice', undefined, null);
   closeModal();
   game = { quiz, index: 0, score: 0, correct: 0, answers: [], selected: null, finished: false };

@@ -1,4 +1,5 @@
 import { GameError } from './rooms.mjs';
+import { requestSession, sessionCookie } from './accounts.mjs';
 
 export function json(value, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: {
@@ -7,10 +8,24 @@ export function json(value, status = 200) {
   } });
 }
 
-export async function handleApi(request, service, catalog, network = null) {
+export async function handleApi(request, service, catalog, network = null, services = {}) {
   const url = new URL(request.url);
   const path = url.pathname;
   try {
+    const { accounts, library } = services;
+    const session = requestSession(request);
+    if (request.method === 'GET' && path === '/api/auth/me' && accounts) return json({ user: await accounts.current(session) });
+    if (request.method === 'GET' && path === '/api/library' && library) {
+      const user = await accounts.require(session);
+      if (request.headers.get('x-quizzo-user') && request.headers.get('x-quizzo-user') !== user.id) throw new GameError('Tài khoản vừa thay đổi. Hãy tải lại trang.', 409, 'ACCOUNT_CHANGED');
+      return json({ quizzes: await library.list(user.id) });
+    }
+    const libraryMatch = path.match(/^\/api\/library\/(q_[a-f0-9-]{36})(?:\/(trash|restore|duplicate))?$/);
+    if (request.method === 'GET' && libraryMatch && !libraryMatch[2] && library) {
+      const user = await accounts.require(session);
+      if (request.headers.get('x-quizzo-user') && request.headers.get('x-quizzo-user') !== user.id) throw new GameError('Tài khoản vừa thay đổi. Hãy tải lại trang.', 409, 'ACCOUNT_CHANGED');
+      return json(await library.get(user.id, libraryMatch[1]));
+    }
     if (request.method === 'GET' && path === '/api/health') return json({ ok: true, multiplayer: true, network });
     if (request.method === 'GET' && path === '/api/quizzes') {
       return json(catalog.map(quiz => ({ ...quiz, plays: 'Mẫu', rating: 'Mẫu', questions: quiz.questions.map(() => ({})) })));
@@ -34,7 +49,37 @@ export async function handleApi(request, service, catalog, network = null) {
       let body;
       try { body = JSON.parse(text); } catch { throw new GameError('Dữ liệu JSON không hợp lệ.'); }
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new GameError('Dữ liệu không hợp lệ.');
-      if (path === '/api/rooms') return json(await service.create(body), 201);
+      if (accounts && ['/api/auth/register', '/api/auth/login', '/api/auth/logout'].includes(path)) {
+        if (path === '/api/auth/logout') {
+          await accounts.logout(session);
+          const response = json({ ok: true }); response.headers.set('Set-Cookie', sessionCookie('', url.protocol === 'https:')); return response;
+        }
+        const address = request.headers.get('cf-connecting-ip') || 'unknown';
+        const result = path.endsWith('register') ? await accounts.register(body, address) : await accounts.login(body, address);
+        const response = json({ user: result.user }, path.endsWith('register') ? 201 : 200);
+        response.headers.set('Set-Cookie', sessionCookie(result.token, url.protocol === 'https:'));
+        return response;
+      }
+      if (library && (path === '/api/library' || libraryMatch)) {
+        const user = await accounts.require(session);
+        if (request.headers.get('x-quizzo-user') && request.headers.get('x-quizzo-user') !== user.id) throw new GameError('Tài khoản trong trình duyệt vừa thay đổi. Nội dung đang soạn được giữ lại; hãy tải lại trang.', 409, 'ACCOUNT_CHANGED');
+        if (path === '/api/library') return json(await library.save(user.id, body), 201);
+        const [, id, action] = libraryMatch;
+        if (action === 'trash' || action === 'restore') return json(await library.trash(user.id, id, body.version, action === 'restore'));
+        if (action === 'duplicate') {
+          const original = await library.get(user.id, id);
+          return json(await library.save(user.id, { ...original, id: body.id, title: (original.title + ' (bản sao)').slice(0, 80), status: 'draft' }), 201);
+        }
+        return json(await library.save(user.id, body, id));
+      }
+      if (path === '/api/rooms') {
+        if (body.libraryQuizId) {
+          if (!library) throw new GameError('Thư viện chưa sẵn sàng.', 503);
+          const user = await accounts.require(session);
+          return json(await service.create({ quiz: await library.playable(user.id, body.libraryQuizId), settings: body.settings }), 201);
+        }
+        return json(await service.create(body), 201);
+      }
       if (match?.[2] === 'join') return json(await service.join(match[1], body.name));
       if (match?.[2] === 'actions') return json(await service.act(match[1], auth, body));
     }

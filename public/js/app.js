@@ -1,11 +1,12 @@
 async function handleAction(button) {
+  if(draftSaving && $('#editor-form'))return;
   const action = button.dataset.action, id = button.dataset.id;
   switch (action) {
-    case 'close': closeModal(); break;
+    case 'close': if ($('#editor-form')) { collectDraft(); backupDraft(); } closeModal(); break;
     case 'home': if (room || game?.selected === null) askExit(); else await leave(); break;
     case 'exit': askExit(); break;
     case 'confirm-exit': case 'leave-closed': await leave(); break;
-    case 'nav': page = id; category = 'Tất cả'; search = ''; render(); break;
+    case 'nav': page = id; category = 'Tất cả'; search = ''; render(); if(id==='library') await refreshLibrary(true); break;
     case 'detail': detail(id); break;
     case 'save':
       saved = saved.includes(id) ? saved.filter(value => value !== id) : [...saved, id];
@@ -26,15 +27,33 @@ async function handleAction(button) {
       break;
     case 'sound':
       sound = !sound; button.textContent = sound ? '♫ Âm thanh bật' : '♪ Âm thanh tắt'; beep(true); break;
-    case 'create': createQuiz(); break;
-    case 'edit': closeModal(); createQuiz(id); break;
+    case 'create': await createQuiz(); break;
+    case 'edit': closeModal(); await createQuiz(id); break;
+    case 'login': authDialog(); break;
+    case 'register': authDialog(true); break;
+    case 'account': accountPanel(); break;
+    case 'logout': await logoutAccount(); break;
+    case 'refresh-library': await refreshLibrary(true); break;
+    case 'library-filter': libraryFilter=id; render(); break;
+    case 'duplicate-quiz': case 'restore-quiz': await libraryOperation(action,id); break;
+    case 'export-quiz': await exportQuiz(id); break;
+    case 'import-json': $('#quiz-import-file').click(); break;
+    case 'migrate-local': migrateLocalDialog(); break;
+    case 'resume-draft': resumeDraft(); break;
+    case 'recover-draft': resumeDraft(id); break;
+    case 'save-draft': await saveQuiz('draft'); break;
+    case 'save-copy': await saveQuiz('draft',true); break;
+    case 'select-question': collectDraft(); backupDraft(); draftIndex=Number(id); renderEditor(); break;
+    case 'duplicate-question':
+      collectDraft(); if(draft.questions.length>=30)return toast('Tối đa 30 câu hỏi.');
+      draft.questions.splice(draftIndex+1,0,structuredClone(draft.questions[draftIndex])); draftIndex++; backupDraft(); renderEditor(); break;
     case 'delete': deleteQuiz(id); break;
-    case 'confirm-delete': confirmDeleteQuiz(id); break;
+    case 'confirm-delete': await confirmDeleteQuiz(id); break;
     case 'add-question':
       collectDraft();
       if (draft.questions.length >= 30) return toast('Tối đa 30 câu hỏi cho mỗi bộ quiz.');
-      draft.questions.push(emptyQuestion()); renderEditor(); $('.modal').scrollTop = $('.modal').scrollHeight; break;
-    case 'remove-question': collectDraft(); draft.questions.splice(Number(id), 1); renderEditor(); break;
+      draft.questions.push(emptyQuestion()); draftIndex=draft.questions.length-1; backupDraft(); renderEditor(); break;
+    case 'remove-question': collectDraft(); draft.questions.splice(Number(id), 1); backupDraft(); renderEditor(); break;
     case 'move-question': changeQuestion(Number(id), Number(button.dataset.direction)); break;
     case 'join': joinDialog(); break;
     case 'join-pin': {
@@ -59,10 +78,10 @@ async function handleAction(button) {
         <p><strong>Chơi cùng nhau</strong><br>Máy tính chọn “Tạo phòng”. Điện thoại mở đường dẫn trong phòng chờ và nhập biệt danh. Người dẫn điều khiển bắt đầu, công bố kết quả và chuyển câu.</p>
         <p><strong>Chạy local</strong><br>Các thiết bị cần cùng Wi-Fi. Dùng địa chỉ mạng hiển thị trong phòng chờ; localhost chỉ mở được trên máy chủ. Nếu Windows hỏi quyền mạng, chọn mạng riêng bạn đang dùng.</p>
         <p><strong>Mất kết nối</strong><br>Ứng dụng tự thử kết nối lại. Tải lại đúng tab để trở lại phiên đang chơi. Phòng tồn tại tối đa 4 giờ và được giữ khi khởi động lại máy chủ.</p>
-        <p><strong>Quiz của bạn</strong><br>Có thể sửa, xóa, đổi vị trí câu hỏi, thêm địa chỉ ảnh và chỉnh thời gian từ 5 đến 120 giây. Quiz tự tạo lưu tại trình duyệt này.</p>`); break;
+        <p><strong>Quiz của bạn</strong><br>Đăng nhập để quản lý thư viện riêng. Lưu bản nháp nếu đang soạn; chọn “Lưu và sẵn sàng” khi đủ câu hỏi. Quiz lưu trong cơ sở dữ liệu và đồng bộ theo tài khoản. Xóa đưa quiz vào thùng rác để có thể khôi phục.</p>`); break;
     case 'privacy':
       modal(`${modalHead('Dữ liệu của bạn')}
-        <p>Bộ quiz tự tạo, bộ quiz đã lưu và lịch sử nằm trong bộ nhớ trình duyệt của bạn. Chưa có tài khoản hoặc đồng bộ thư viện giữa thiết bị.</p>
+        <p>Quiz đã lưu trong tài khoản nằm trên máy chủ, riêng theo chủ sở hữu. Mật khẩu được băm có muối; phiên đăng nhập dùng cookie HttpOnly. Bản soạn dự phòng, quiz phiên bản cũ, mục yêu thích và lịch sử chơi vẫn nằm trên thiết bị này.</p>
         <p>Khi tạo phòng, bộ câu hỏi được gửi đến máy chủ. Biệt danh, đáp án và điểm được lưu cùng phòng. Khi chạy local, dữ liệu phòng nằm trong cơ sở dữ liệu trên máy chủ của bạn. Phòng có thời hạn 4 giờ.</p>
         <p>Phiên tham gia được giữ riêng trong từng tab. Đóng tab có thể làm mất quyền khôi phục phiên đó. Phông chữ được tải từ Google Fonts; ảnh bạn thêm được tải từ địa chỉ ảnh tương ứng.</p>`); break;
     case 'about':
@@ -82,22 +101,32 @@ document.addEventListener('click', async event => {
 });
 
 document.addEventListener('input', event => {
-  if (event.target.id === 'search-input') { search = event.target.value; renderCards(); }
+  if (event.target.id === 'search-input') { search = event.target.value; if(page==='library' && $('#library-grid'))$('#library-grid').innerHTML=libraryCards(); else renderCards(); }
+  if(event.target.closest('#editor-form')) {
+    collectDraft(); backupDraft();
+    if(['question-text','question-duration'].includes(event.target.id)) {
+      const outline=modalRoot.querySelector('.outline-item.active>div');
+      if(outline)outline.innerHTML=`${esc(draft.questions[draftIndex].text || 'Câu hỏi chưa có nội dung')}<small>${esc(draft.questions[draftIndex].duration)} giây</small>`;
+    }
+  }
   if (['home-pin', 'join-pin'].includes(event.target.id)) event.target.value = event.target.value.replace(/\D/g, '');
 });
 
 document.addEventListener('submit', async event => {
-  if (!['editor-form', 'join-form', 'pin-form'].includes(event.target.id)) return;
+  if (!['editor-form', 'join-form', 'pin-form','auth-form','migration-form'].includes(event.target.id)) return;
   event.preventDefault();
   try {
-    if (event.target.id === 'editor-form') saveQuiz();
+    if (event.target.id === 'editor-form') await saveQuiz();
+    else if (event.target.id === 'auth-form') await submitAuth();
+    else if (event.target.id === 'migration-form') await migrateSelected();
     else if (event.target.id === 'join-form') await joinRoom();
     else joinDialog($('#home-pin').value);
   } catch (error) { toast(error.message); }
 });
 
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && modalRoot.innerHTML) { closeModal(); return; }
+  if(draftSaving && $('#editor-form')){if(event.key==='Escape')event.preventDefault();return;}
+  if (event.key === 'Escape' && modalRoot.innerHTML) { if($('#editor-form')){collectDraft();backupDraft();} closeModal(); return; }
   if (modalRoot.innerHTML) {
     if (event.key === 'Tab') {
       const elements = [...modalRoot.querySelectorAll('button:not(:disabled),input,select,textarea,a[href]')];
@@ -107,6 +136,7 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (event.target.matches('input,textarea,select')) return;
+  if(event.target.matches('.profile') && ['Enter',' '].includes(event.key)){event.preventDefault();accountPanel();return;}
   if (/^[1-4]$/.test(event.key)) {
     if (room && liveRoom?.status === 'question' && room.role === 'player' && !liveRoom.myAnswer && !connectionLost) {
       liveAction('answer', { choice: Number(event.key) - 1 }).catch(error => toast(error.message));
@@ -119,6 +149,8 @@ async function initialize() {
   try {
     const [catalog, health] = await Promise.all([api('/api/quizzes', undefined, null), api('/api/health', undefined, null)]);
     quizzes = catalog; networkAddresses = health.network || [];
+    currentUser = (await accountApi('/api/auth/me')).user;
+    await refreshLibrary();
     if (await restoreRoom()) return;
     render();
     const pin = new URL(location.href).searchParams.get('pin');
@@ -129,3 +161,10 @@ async function initialize() {
 }
 
 initialize();
+
+document.addEventListener('change',async event=>{
+  if(event.target.id==='library-sort'){librarySort=event.target.value;$('#library-grid').innerHTML=libraryCards();}
+  if(event.target.id==='quiz-import-file'){
+    try{await importQuizFile(event.target.files[0]);}catch(error){toast(error.message);}finally{event.target.value='';}
+  }
+});

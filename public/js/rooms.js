@@ -96,6 +96,7 @@ async function host(id) {
   if (button) { button.disabled = true; button.textContent = 'Đang tạo phòng…'; }
   try {
     const body = custom.some(item => item.id === id) ? { quiz } : { quizId: id };
+    if (quiz.serverStored) { delete body.quiz; body.libraryQuizId = id; }
     body.settings = { shuffleQuestions: !!$('#shuffle-questions')?.checked, shuffleAnswers: !!$('#shuffle-answers')?.checked, speedBonus: $('#speed-bonus')?.checked !== false };
     enterRoom(await api('/api/rooms', body, null));
   } finally { if (button?.isConnected) { button.disabled = false; button.textContent = 'Tạo phòng'; } }

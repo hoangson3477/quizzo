@@ -21,7 +21,7 @@ function sidebar() {
     `).join('')}
     <div class="sidebar-bottom"><div class="upgrade"><span class="spark">✨</span><h4>Ý tưởng hay, quiz chất!</h4><p>Biến kiến thức của bạn thành<br>cuộc vui cho tất cả mọi người.</p><button data-action="create">Tạo quiz của bạn ${icon('arrow')}</button></div>
       <button class="nav-item" data-action="help">${icon('help')}Trợ giúp & hướng dẫn</button>
-      <div class="profile"><span class="avatar">🧑🏻‍🚀</span><div><strong>Nhà thám hiểm</strong><small>Không cần tài khoản</small></div></div>
+      <div class="profile" role="button" tabindex="0" data-action="account"><span class="avatar">🧑🏻‍🚀</span><div><strong>${esc(currentUser?.displayName || 'Nhà thám hiểm')}</strong><small>${currentUser ? '@'+esc(currentUser.username) : 'Đăng nhập để lưu quiz'}</small></div></div>
     </div>
   </aside>`;
 }
@@ -61,7 +61,7 @@ function render() {
       <h1>${library ? 'Góc sáng tạo của bạn 📚' : reports ? 'Mỗi lần chơi, một bước tiến 📈' : 'Hôm nay, mình chơi gì? 👋'}</h1>
       <p>${library ? 'Những ý tưởng của bạn và các bộ quiz đáng lưu giữ.' : reports ? 'Nhìn lại hành trình khám phá kiến thức của bạn.' : 'Một chút tò mò, một chút thử thách. Thật nhiều niềm vui.'}</p></div>
       <span class="date">${icon('calendar')}${new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'long' }).format(new Date())}</span></div>
-      ${reports ? renderReports() : `
+      ${reports ? renderReports() : library ? libraryPage() : `
         ${library ? '' : hero()}
         <div class="section-heading"><h2>${library ? 'Bộ sưu tập của bạn' : 'Khám phá điều thú vị'} <small>${library ? new Set([...custom.map(q => q.id), ...saved]).size : quizzes.length} bộ quiz</small></h2>
           <button class="text-link" data-action="${library ? 'create' : 'view-all'}">${library ? 'Tạo bộ quiz mới' : 'Xem tất cả'} ${icon('arrow')}</button></div>
@@ -71,7 +71,7 @@ function render() {
       `}
       <footer class="footer"><span>© 2026 Quizzo. Made for curious minds.</span><span><a href="#" data-action="about">Về Quizzo</a><a href="#" data-action="privacy">Quyền riêng tư</a><span>Tiếng Việt</span></span></footer>
     </div></main></div>`;
-  if (!reports) renderCards();
+  if (!reports && !library) renderCards();
 }
 
 function renderCards() {
@@ -94,7 +94,8 @@ function detail(id) {
   const own = custom.some(item => item.id === id);
   modal(`${modalHead(esc(quiz.title))}<div class="cover ${esc(quiz.theme)}"><span class="art">${esc(quiz.emoji)}</span></div>
     <p>${esc(quiz.desc)}</p><p>${quiz.questions.length} câu hỏi · Tối đa 1.000 điểm / câu</p>
-    <div class="modal-actions"><button class="btn secondary" data-action="host" data-id="${esc(id)}">${icon('users')}Tạo phòng</button><button class="btn" data-action="play" data-id="${esc(id)}">${icon('bolt')}Chơi một mình</button></div>
+    <div class="modal-actions"><button ${quiz.status === 'draft' ? 'disabled' : ''} class="btn secondary" data-action="host" data-id="${esc(id)}">${icon('users')}Tạo phòng</button><button ${quiz.status === 'draft' ? 'disabled' : ''} class="btn" data-action="play" data-id="${esc(id)}">${icon('bolt')}Chơi một mình</button></div>
     <p class="mode-note">Phòng chơi kết nối nhiều thiết bị. Người dẫn điều khiển câu hỏi, máy chủ chấm điểm và đồng bộ kết quả.</p>
     ${own ? `<div class="quiz-owner-actions"><button data-action="edit" data-id="${esc(id)}">Chỉnh sửa bộ quiz</button><button data-action="delete" data-id="${esc(id)}">Xóa bộ quiz</button></div>` : ''}`);
 }
+

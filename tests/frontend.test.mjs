@@ -20,7 +20,7 @@ function frontend() {
   };
   vm.createContext(context);
   vm.runInContext(readFileSync(new URL('../public/vendor/qrcode.js', import.meta.url), 'utf8'), context);
-  for (const name of ['utils', 'state', 'dashboard', 'solo', 'editor', 'presentation', 'rooms']) vm.runInContext(readFileSync(new URL(`../public/js/${name}.js`, import.meta.url), 'utf8'), context);
+  for (const name of ['utils', 'state', 'library', 'dashboard', 'solo', 'editor', 'presentation', 'rooms']) vm.runInContext(readFileSync(new URL(`../public/js/${name}.js`, import.meta.url), 'utf8'), context);
   const run = source => vm.runInContext(source, context);
   run(`custom = [{id:'local',title:'Quiz local',emoji:'🧪',questions:[{text:'2+2?',answers:['4','5','6','7'],correct:0,duration:5}]}]`);
   return { nodes, storage, run, tick: milliseconds => { now += milliseconds; } };
@@ -105,4 +105,12 @@ test('unavailable audio gracefully remains muted', async () => {
   await run('toggleLiveSound()');
   assert.equal(run('sound'), false);
   assert.ok(nodes.get('#toast').textContent.includes('Chưa bật được âm thanh'));
+});
+
+test('management library filters draft, ready and trash without rendering user HTML',()=>{
+  const {run}=frontend();
+  run(`custom=[{id:'one',title:'<img src=x>',desc:'<script>x</script>',category:'Toán học',status:'ready',version:1,questionCount:1,questions:[{}],updatedAt:1,createdAt:1,deletedAt:null},{id:'two',title:'Draft',desc:'',category:'Của bạn',status:'draft',version:1,questions:[],updatedAt:2,createdAt:2,deletedAt:null},{id:'three',title:'Trash',desc:'',category:'Của bạn',status:'ready',version:1,questions:[],updatedAt:3,createdAt:3,deletedAt:3}];libraryFilter='all'`);
+  const html=run('libraryCards()');assert.ok(html.includes('&lt;img'));assert.ok(!html.includes('<script>'));assert.ok(html.includes('Draft'));assert.ok(!html.includes('<h3>Trash</h3>'));
+  run("libraryFilter='trash'");assert.ok(run('libraryCards()').includes('<h3>Trash</h3>'));
+  run("libraryFilter='ready'");assert.ok(!run('libraryCards()').includes('<h3>Draft</h3>'));
 });

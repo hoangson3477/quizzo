@@ -2,6 +2,8 @@ import { RoomService } from './rooms.mjs';
 import { D1RoomRepository } from './repository.mjs';
 import { quizzes } from './quizzes.mjs';
 import { handleApi, json } from './api.mjs';
+import { AccountService } from './accounts.mjs';
+import { LibraryService } from './library.mjs';
 import assets from './assets.mjs';
 
 export default {
@@ -9,7 +11,8 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
       if (!env.DB) return json({ error: 'Chưa kết nối được cơ sở dữ liệu phòng chơi.' }, 503);
-      return handleApi(request, new RoomService(new D1RoomRepository(env.DB), quizzes), quizzes);
+      const db = env.DB.withSession ? env.DB.withSession('first-primary') : env.DB;
+      return handleApi(request, new RoomService(new D1RoomRepository(db), quizzes), quizzes, null, { accounts: new AccountService(db), library: new LibraryService(db) });
     }
     if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405 });
     const asset = assets[url.pathname === '/' ? '/index.html' : url.pathname];

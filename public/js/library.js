@@ -1,0 +1,142 @@
+let currentUser = null, libraryFilter = 'all', librarySort = 'updated', libraryLoading = false, libraryError = '', libraryGeneration = 0;
+const legacyQuizzes = read('quizzo-custom', []);
+const newQuizId = () => 'q_' + makeId().replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+
+async function accountApi(path, body) {
+  const headers = { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) };
+  if (currentUser) headers['X-Quizzo-User'] = currentUser.id;
+  let response;
+  try { response = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(12000) }); }
+  catch { throw new Error('Chưa kết nối được máy chủ. Nội dung đang soạn vẫn được giữ trên thiết bị này.'); }
+  let data;
+  try { data = await response.json(); } catch { throw new Error('Máy chủ trả về dữ liệu không hợp lệ.'); }
+  if (!response.ok) { const error = new Error(data.error || 'Chưa thực hiện được thao tác.'); error.status = response.status; error.code = data.code; throw error; }
+  return data;
+}
+
+async function refreshLibrary(show = false) {
+  const generation = ++libraryGeneration, owner = currentUser?.id;
+  if (!owner) { custom = []; return; }
+  libraryLoading = true; libraryError = '';
+  if (show && page === 'library') render();
+  try {
+    const result = await accountApi('/api/library');
+    if (generation === libraryGeneration && currentUser?.id === owner) custom = result.quizzes;
+  } catch (error) {
+    if (generation === libraryGeneration) {
+      libraryError = error.message;
+      if (error.status === 401 || error.code === 'ACCOUNT_CHANGED') { currentUser = null; custom = []; }
+    }
+  } finally {
+    if (generation === libraryGeneration) { libraryLoading = false; if (page === 'library' && !$('#editor-form')) render(); }
+  }
+}
+
+function authDialog(register = false) {
+  modal(`${modalHead(register ? 'Tạo không gian của bạn' : 'Chào mừng bạn trở lại')}
+    <p>Quiz của bạn được lưu trên máy chủ và đồng bộ khi đăng nhập cùng tài khoản.</p>
+    <form id="auth-form" data-register="${register}">
+      ${register ? '<label for="auth-name">Tên hiển thị</label><input class="field" id="auth-name" maxlength="50" required autocomplete="name" placeholder="Tên mọi người gọi bạn">' : ''}
+      <label for="auth-username">Tên đăng nhập</label><input class="field" id="auth-username" pattern="[a-zA-Z0-9_]{3,30}" minlength="3" maxlength="30" required autocomplete="username" placeholder="Ví dụ: minh_anh">
+      <label for="auth-password">Mật khẩu${register ? ' (ít nhất 12 ký tự)' : ''}</label><input class="field" id="auth-password" type="password" ${register ? 'minlength="12"' : ''} maxlength="128" required autocomplete="${register ? 'new-password' : 'current-password'}">
+      ${register ? '<p class="sample-note">Dùng tên đăng nhập thay cho email. Bản này chưa có khôi phục mật khẩu qua email.</p>' : ''}
+      <p id="auth-error" class="error" role="alert"></p><button class="btn auth-submit" type="submit">${register ? 'Tạo tài khoản' : 'Đăng nhập'}</button>
+    </form><p class="auth-alternate">${register ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} <button class="text-link" data-action="${register ? 'login' : 'register'}">${register ? 'Đăng nhập' : 'Đăng ký'}</button></p>`);
+}
+
+async function submitAuth() {
+  const form = $('#auth-form'), button = form.querySelector('button[type="submit"]');
+  if (button.disabled) return;
+  const register = form.dataset.register === 'true';
+  button.disabled = true; button.textContent = 'Đang kết nối…';
+  try {
+    const result = await accountApi('/api/auth/' + (register ? 'register' : 'login'), { username: $('#auth-username').value, password: $('#auth-password').value, ...(register ? { displayName: $('#auth-name').value } : {}) });
+    currentUser = result.user; custom = []; closeModal(); page = 'library'; libraryFilter = 'all'; search = '';
+    await refreshLibrary(true); toast('Đã đăng nhập. Thư viện riêng của bạn đã sẵn sàng.');
+  } catch (error) { if ($('#auth-error')) $('#auth-error').textContent = error.message; }
+  finally { if (button.isConnected) { button.disabled = false; button.textContent = register ? 'Tạo tài khoản' : 'Đăng nhập'; } }
+}
+
+function accountPanel() {
+  if (!currentUser) return authDialog();
+  modal(`${modalHead('Không gian cá nhân')}<p><strong>${esc(currentUser.displayName)}</strong><br>@${esc(currentUser.username)}</p><p>Thư viện được lưu riêng theo tài khoản. Lịch sử chơi và mục yêu thích vẫn lưu trên thiết bị này.</p><div class="modal-actions"><button class="btn secondary" data-action="close">Quay lại</button><button class="btn" data-action="logout">Đăng xuất</button></div>`);
+}
+
+async function logoutAccount() {
+  await accountApi('/api/auth/logout', {});
+  libraryGeneration++; currentUser = null; custom = []; draft = null; closeModal(); page = 'library'; render(); toast('Đã đăng xuất. Dữ liệu trên máy chủ vẫn được giữ.');
+}
+
+function libraryPage() {
+  if (!currentUser) return `<section class="library-welcome"><div>📚</div><h2>Kiến thức của bạn. Không gian của bạn.</h2><p>Đăng nhập để tạo và lưu quiz, mở lại trên thiết bị khác<br>và quản lý thư viện riêng của mình.</p><div class="modal-actions"><button class="btn" data-action="login">Đăng nhập</button><button class="btn secondary" data-action="register">Tạo tài khoản</button></div></section>`;
+  const active = custom.filter(q => !q.deletedAt), trash = custom.filter(q => q.deletedAt);
+  const pending = read('quizzo-last-draft:' + currentUser.id, null);
+  return `<div class="library-summary"><div><span>THƯ VIỆN CỦA ${esc(currentUser.displayName.toUpperCase())}</span><h2>${active.length} ý tưởng đang lớn lên <span>✦</span></h2><p>${active.filter(q => q.status === 'ready').length} sẵn sàng chơi · ${active.filter(q => q.status === 'draft').length} bản nháp · Lưu trong cơ sở dữ liệu</p></div><button class="btn" data-action="create">${icon('plus')}Tạo bộ quiz</button></div>
+    ${libraryError ? `<div class="library-notice error" role="alert">${esc(libraryError)} <button class="text-link" data-action="refresh-library">Thử tải lại</button></div>` : ''}
+    ${pending ? `<div class="library-notice">✍ Có nội dung đang soạn trên thiết bị này. <button class="text-link" data-action="resume-draft">Tiếp tục soạn</button></div>` : ''}
+    ${legacyQuizzes.length ? `<div class="library-notice">📦 Có ${legacyQuizzes.length} quiz từ phiên bản cũ trên trình duyệt. <button class="text-link" data-action="migrate-local">Chọn quiz để chuyển vào tài khoản</button></div>` : ''}
+    <div class="library-toolbar"><div class="chips">${[['all','Tất cả',active.length],['ready','Sẵn sàng',active.filter(q => q.status === 'ready').length],['draft','Bản nháp',active.filter(q => q.status === 'draft').length],['trash','Thùng rác',trash.length]].map(([key,label,count]) => `<button class="chip ${libraryFilter === key ? 'active' : ''}" data-action="library-filter" data-id="${key}">${label} <span>${count}</span></button>`).join('')}</div>
+      <button class="text-link" data-action="refresh-library">↻ Làm mới</button></div>
+    <div class="library-search-row"><label class="search">${icon('search')}<input id="search-input" placeholder="Tìm theo tên hoặc chủ đề…" aria-label="Tìm bộ câu hỏi" value="${esc(search)}"></label><select class="field" id="library-sort" aria-label="Sắp xếp quiz"><option value="updated" ${librarySort === 'updated' ? 'selected' : ''}>Sửa gần nhất</option><option value="created" ${librarySort === 'created' ? 'selected' : ''}>Tạo gần nhất</option><option value="title" ${librarySort === 'title' ? 'selected' : ''}>Tên A → Z</option></select><button class="btn secondary" data-action="import-json">Nhập JSON</button><input type="file" id="quiz-import-file" accept="application/json,.json" hidden></div>
+    <div class="quiz-grid management-grid" id="library-grid">${libraryLoading ? '<div class="empty">Đang tải thư viện…</div>' : libraryCards()}</div>
+    <p class="sample-note">Chỉ tài khoản của bạn truy cập được thư viện này. Thùng rác giữ quiz đến khi bạn khôi phục; bản này chưa có xóa vĩnh viễn.</p>`;
+}
+
+function libraryCards() {
+  const normalize = v => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g,'d').toLowerCase();
+  let items = custom.filter(q => libraryFilter === 'trash' ? q.deletedAt : !q.deletedAt && (libraryFilter === 'all' || q.status === libraryFilter));
+  items = items.filter(q => normalize(q.title + ' ' + q.category).includes(normalize(search)));
+  items.sort((a,b) => librarySort === 'title' ? a.title.localeCompare(b.title,'vi') : librarySort === 'created' ? b.createdAt - a.createdAt : b.updatedAt - a.updatedAt);
+  if (!items.length) return `<div class="empty">${search ? 'Không tìm thấy quiz phù hợp.' : libraryFilter === 'trash' ? 'Thùng rác đang trống.' : 'Chưa có quiz ở mục này. Bắt đầu bằng một ý tưởng của bạn nhé!'}${libraryFilter !== 'trash' && !search ? '<br><br><button class="btn" data-action="create">Tạo quiz đầu tiên</button>' : ''}</div>`;
+  return items.map(q => `<article class="management-card"><div class="management-card-top"><span class="quiz-symbol">${q.status === 'ready' ? '⚡' : '✍️'}</span><span class="quiz-status ${q.status}">${q.deletedAt ? 'Trong thùng rác' : q.status === 'ready' ? 'Sẵn sàng' : 'Bản nháp'}</span></div><h3>${esc(q.title)}</h3><p>${esc(q.desc || 'Thêm một chút mô tả cho ý tưởng này.')}</p><div class="quiz-meta"><span>${q.questionCount ?? q.questions.length} câu hỏi</span><span>${esc(q.category)}</span></div><small>Sửa ${new Date(q.updatedAt).toLocaleString('vi-VN',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})} · v${q.version}</small><div class="management-actions">${q.deletedAt ? `<button class="btn secondary" data-action="restore-quiz" data-id="${q.id}">Khôi phục</button>` : `<button class="btn" data-action="edit" data-id="${q.id}">Chỉnh sửa</button><button class="btn secondary" data-action="detail" data-id="${q.id}">${q.status === 'ready' ? 'Chơi' : 'Chi tiết'}</button>`}</div>${!q.deletedAt ? `<div class="management-more"><button data-action="duplicate-quiz" data-id="${q.id}">Nhân bản</button><button data-action="export-quiz" data-id="${q.id}">Xuất JSON</button><button data-action="delete" data-id="${q.id}">Vào thùng rác</button></div>` : ''}</article>`).join('');
+}
+
+async function libraryOperation(action, id) {
+  const item = custom.find(q => q.id === id);
+  if (!item) return;
+  const operation = action === 'restore-quiz' ? 'restore' : action === 'duplicate-quiz' ? 'duplicate' : 'trash';
+  await accountApi('/api/library/' + id + '/' + operation, operation === 'duplicate' ? { id: newQuizId() } : { version: item.version });
+  closeModal(); await refreshLibrary(true); toast(operation === 'restore' ? 'Đã khôi phục quiz.' : operation === 'duplicate' ? 'Đã tạo bản sao trong mục bản nháp.' : 'Đã chuyển vào thùng rác. Bạn có thể khôi phục lại.');
+}
+
+async function fullQuiz(id) {
+  const item = getQuiz(id);
+  return item?.serverStored ? accountApi('/api/library/' + id) : item;
+}
+
+function downloadQuiz(document) {
+  const blob = new Blob([JSON.stringify({ format: 'quizzo', version: 1, quiz: document }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob), link = documentNode('a');
+  link.href = url; link.download = 'quizzo-' + (document.title || 'quiz').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0,60) + '.json';
+  link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const documentNode = tag => document.createElement(tag);
+async function exportQuiz(id) { downloadQuiz(await fullQuiz(id)); }
+
+function migrateLocalDialog() {
+  if (!currentUser) return authDialog();
+  modal(`${modalHead('Chọn quiz muốn chuyển')}<p>Chỉ các quiz bạn chọn được gửi vào tài khoản <strong>@${esc(currentUser.username)}</strong>. Dữ liệu cũ vẫn giữ trên trình duyệt. Chuyển lại cùng quiz không tạo bản trùng.</p><form id="migration-form">${legacyQuizzes.map((q,i) => `<label class="setting-row"><span><strong>${esc(q.title)}</strong><small>${q.questions?.length || 0} câu hỏi</small></span><input type="checkbox" name="legacy-quiz" value="${i}"></label>`).join('')}<p class="error" id="migration-error" role="alert"></p><button class="btn auth-submit" type="submit">Chuyển các quiz đã chọn</button></form>`);
+}
+
+async function migrateSelected() {
+  const selected = [...modalRoot.querySelectorAll('input[name="legacy-quiz"]:checked')].map(input => legacyQuizzes[+input.value]);
+  if (!selected.length) return toast('Chọn ít nhất một bộ quiz để chuyển.');
+  const button = $('#migration-form button[type="submit"]'); button.disabled = true;
+  try {
+    for (const item of selected) await accountApi('/api/library', { ...item, id: newQuizId(), status:'ready', originKey: 'legacy:' + item.id });
+    closeModal(); await refreshLibrary(true); toast('Đã chuyển quiz vào tài khoản. Bản cũ vẫn được giữ trên thiết bị.');
+  } catch(error) { if ($('#migration-error')) $('#migration-error').textContent = error.message + ' Các quiz đã chuyển thành công vẫn được giữ, có thể thử lại.'; }
+  finally { if (button.isConnected) button.disabled = false; }
+}
+
+async function importQuizFile(file) {
+  if (!currentUser) return authDialog();
+  if (!file || file.size > 100000) throw new Error('Chọn một tệp JSON nhỏ hơn 100 KB.');
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { throw new Error('Tệp JSON không hợp lệ.'); }
+  if (data.format !== 'quizzo' || data.version !== 1 || !data.quiz) throw new Error('Cần tệp Quizzo JSON phiên bản 1.');
+  // Opening an import creates a local draft first. Nothing is uploaded until Save is clicked.
+  draft = { ...data.quiz, id: newQuizId(), version: undefined, serverStored: false, status: 'draft' };
+  if (typeof draft.title!=='string' || draft.title.length>80 || !Array.isArray(draft.questions) || draft.questions.length > 30 || draft.questions.some(q => !q || typeof q.text!=='string' || q.text.length>240 || !Array.isArray(q.answers) || q.answers.length !== 4 || q.answers.some(a=>typeof a!=='string'||a.length>120) || (q.image && (!/^https?:\/\//i.test(q.image) || (()=>{try{const url=new URL(q.image);return !!(url.username||url.password);}catch{return true;}})())))) throw new Error('Cấu trúc câu hỏi chưa đúng (tối đa 30 câu, bốn đáp án/câu; ảnh dùng URL http/https).');
+  draftIndex = 0; renderEditor(); backupDraft();
+}

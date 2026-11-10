@@ -6,6 +6,10 @@ Ngày soạn: 10/11/2026. Trạng thái: giai đoạn 1 đã triển khai phần
 
 Giai đoạn 1 đã triển khai QR, màn người dẫn/điện thoại, toàn màn hình, xáo câu/đáp án và hai luật điểm; âm thanh bật theo thao tác trên từng thiết bị. Đã kiểm tra tự động, thử hai tab và bố cục 360 px cùng xoay ngang. Đã chạy mô phỏng API local 10/25/50 người với SQLite riêng; chưa coi đây là kiểm chứng tải online. Nghiệm thu bằng máy tính + hai điện thoại vật lý và gián đoạn mạng thực tế vẫn còn chờ kiểm tra. Giai đoạn 2–4 chưa triển khai.
 
+### Cập nhật phạm vi 11/11/2026
+
+Theo yêu cầu ưu tiên cơ sở dữ liệu và nhiều tài khoản, bản 3.0 đã triển khai đăng ký/đăng nhập, thư viện riêng trong SQLite/D1, CRUD quiz/câu hỏi, nháp/sẵn sàng, thùng rác, chống ghi đè phiên bản, chuyển dữ liệu cũ có lựa chọn, nhập/xuất JSON và trình soạn có danh sách câu hỏi. Như vậy đã hoàn thành phần chính của giai đoạn 2 cùng phần tài khoản/thư viện của giai đoạn 4. Câu đúng/sai, báo cáo đám mây, tải ảnh, chia sẻ thư viện, khôi phục mật khẩu và cộng tác nhiều người vẫn là các phần tiếp theo; không đánh dấu toàn bộ giai đoạn 2–4 hoàn tất. Xem `DATABASE.md` để biết mô hình dữ liệu và giới hạn hiện tại.
+
 ## Mục tiêu
 
 Biến bản multiplayer đã test ổn thành một công cụ có thể dùng cho một buổi quiz thực tế: người dẫn dễ điều khiển, người chơi dễ tham gia, nội dung không bị mất và kết quả có thể xem lại.

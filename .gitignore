@@ -3,3 +3,4 @@ node_modules/
 *.tgz
 .data/
 phase1-preview.png
+library-preview.png
