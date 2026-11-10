@@ -21,8 +21,17 @@ Hoặc mở `start-quizzo.cmd` ở thư mục cha. Giữ cửa sổ chạy mở.
 
 ## Test một trận
 
-1. Máy tính chọn bộ quiz → **Tạo phòng**.
-2. Mở đường dẫn trong phòng chờ trên điện thoại hoặc trình duyệt khác, nhập PIN và biệt danh.
+### Mới trong 2.1
+
+- Khi tạo phòng, có thể bật xáo câu, xáo vị trí đáp án và bật/tắt thưởng điểm theo tốc độ. Cài đặt được máy chủ lưu cho từng phòng, giữ khi tải lại và áp dụng cho trận chơi lại. Quiz gốc không bị thay đổi.
+- Phòng chờ có QR tạo ngay trong trình duyệt. Chọn địa chỉ mạng khác sẽ cập nhật cả đường dẫn và QR. QR không bỏ qua quyền truy cập trang online; người chơi vẫn cần quyền mở Sites đó.
+- Người dẫn có nút toàn màn hình. Màn câu hỏi cho người dẫn dùng chữ lớn; trên điện thoại có vùng bấm đáp án lớn.
+- Âm thanh mặc định tắt, bật riêng trên từng thiết bị. Trình duyệt không hỗ trợ vẫn chơi được. Âm thanh được bỏ qua khi tab ở nền.
+- Bật thưởng tốc độ: đáp án đúng nhận 500–1.000 điểm. Tắt: mỗi đáp án đúng trong thời hạn nhận đúng 1.000 điểm; sai/hết giờ nhận 0.
+- Phòng cũ trước 2.1 vẫn dùng thứ tự cũ và luật điểm theo tốc độ.
+
+1. Máy tính chọn bộ quiz → **Tạo phòng** → chọn cài đặt → **Tạo phòng**.
+2. Quét QR hoặc mở đường dẫn trong phòng chờ trên điện thoại, nhập biệt danh. Có thể mở trang rồi nhập PIN thủ công.
 3. Người dẫn bấm **Bắt đầu cuộc vui**. Mọi người cùng nhận câu hỏi sau đếm ngược.
 4. Người chơi gửi một đáp án. Máy chủ tính điểm theo thời gian nhận được; hết giờ hoặc tất cả đã trả lời thì công bố đáp án.
 5. Người dẫn bấm **Xem bảng xếp hạng**, rồi **Câu hỏi tiếp theo**.
@@ -71,6 +80,11 @@ dist/              — bản tạo tự động khi build, không sửa trực t
 npm test
 npm run check
 npm run build
+npm run test:load
 ```
 
 Build tạo Cloudflare Worker và nhúng các tệp giao diện. Sites cấp D1 binding `DB` và áp dụng migration khi xuất bản. Local và hosted dùng hai cơ sở dữ liệu riêng. Quyền truy cập trang hosted được quản lý ở Sites; ứng dụng không tự thay đổi quyền chia sẻ.
+
+`test:load` dùng API Request/Response và SQLite trong bộ nhớ riêng, mô phỏng 10/25/50 người gửi đồng thời. Không tác động phòng thật và không đo độ trễ Wi-Fi, trình duyệt hay hosted D1. Kết quả không thay thế thử tải trên môi trường online.
+
+QR dùng bản thư viện MIT [qrcode-generator của Kazuhiko Arase](https://github.com/kazuhikoarase/qrcode-generator) được lưu tại `public/vendor/`, có giấy phép và SHA-256 kèm theo. Không cần cài thư viện hoặc gọi dịch vụ QR để chạy local.

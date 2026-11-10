@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { RoomService, validateQuiz } from '../server/rooms.mjs';
+import { RoomService, validateQuiz, validateSettings } from '../server/rooms.mjs';
 import { SqliteRoomRepository } from '../server/repository.mjs';
 import { handleApi } from '../server/api.mjs';
 
@@ -206,6 +206,74 @@ test('rematch frees departed players and their nicknames while preserving remain
     const rejoined = await context.service.join(pin, 'Người chơi 1');
     assert.equal(rejoined.room.players.length, 2);
     await assert.rejects(context.service.get(pin, players[1].session.token), { status: 401 });
+  } finally { context.db.close(); }
+});
+
+test('room settings validate types and preserve compatible defaults', () => {
+  assert.deepEqual(validateSettings(), { shuffleQuestions: false, shuffleAnswers: false, speedBonus: true });
+  for (const invalid of [null, [], { speedBonus: 'false' }, { shuffleAnswers: 1 }]) assert.throws(() => validateSettings(invalid));
+});
+
+test('shuffled quiz is shared, persists across resume/restart and preserves answer keys and source', async () => {
+  const context = setup();
+  try {
+    const original = JSON.stringify(sample);
+    const created = await context.service.create({ quizId: 'test', settings: { shuffleQuestions: true, shuffleAnswers: true } });
+    const player = await context.service.join(created.session.pin, 'Người chơi');
+    const prepared = await context.repository.get(created.session.pin);
+    for (const question of prepared.quiz.questions) {
+      const source = sample.questions.find(q => q.text === question.text);
+      assert.deepEqual([...question.answers].sort(), [...source.answers].sort());
+      assert.equal(question.answers[question.correct], source.answers[source.correct]);
+    }
+    assert.equal(JSON.stringify(sample), original);
+    await act(context, created.session, 'start');
+    context.tick(3000);
+    const hostView = await context.service.get(created.session.pin, created.session.token);
+    const restarted = new RoomService(context.repository, [sample], context.service.now);
+    const resumed = await restarted.act(created.session.pin, player.session.token, { action: 'resume' });
+    assert.deepEqual(hostView.question, resumed.question);
+    assert.equal(resumed.question.correct, undefined);
+    const result = await restarted.act(created.session.pin, player.session.token, { action: 'answer', questionIndex: 0, choice: prepared.quiz.questions[0].correct });
+    assert.equal(result.myAnswer.correct, true);
+    assert.equal(result.myAnswer.points, 1000);
+  } finally { context.db.close(); }
+});
+
+test('fixed scoring awards the same 1000 points to early and late correct answers', async () => {
+  const context = setup();
+  try {
+    const host = await context.service.create({ quizId: 'test', settings: { speedBonus: false } });
+    const first = await context.service.join(host.session.pin, 'Nhanh');
+    const last = await context.service.join(host.session.pin, 'Chậm');
+    await act(context, host.session, 'start'); context.tick(3000);
+    await act(context, first.session, 'answer', { choice: 1 });
+    context.tick(4999);
+    const result = await act(context, last.session, 'answer', { choice: 1 });
+    assert.deepEqual(result.players.map(p => p.score), [1000, 1000]);
+    assert.equal(result.settings.speedBonus, false);
+    await act(context, host.session, 'next'); await act(context, host.session, 'next'); context.tick(3000);
+    await act(context, first.session, 'answer', { choice: 0 });
+    const wrong = await act(context, last.session, 'answer', { choice: 0 });
+    assert.equal(wrong.myAnswer.points, 0);
+    await act(context, host.session, 'next'); await act(context, host.session, 'next');
+    const rematch = await act(context, host.session, 'rematch');
+    assert.equal(rematch.settings.speedBonus, false);
+    assert.equal(rematch.players[0].score, 0);
+  } finally { context.db.close(); }
+});
+
+test('legacy persisted rooms keep speed scoring and remain playable', async () => {
+  const context = setup();
+  try {
+    const { host, players, pin } = await populated(context, 1);
+    const old = await context.repository.get(pin);
+    delete old.settings; delete old.sourceQuiz;
+    await context.repository.replace(old, old.version);
+    await act(context, host.session, 'start'); context.tick(4000);
+    const result = await act(context, players[0].session, 'answer', { choice: 1 });
+    assert.equal(result.myAnswer.points, 900);
+    assert.equal(result.settings.speedBonus, true);
   } finally { context.db.close(); }
 });
 

@@ -42,12 +42,15 @@ async function handleAction(button) {
       if (!/^\d{6}$/.test(pin)) return toast('Nhập mã PIN gồm 6 chữ số nhé.');
       joinDialog(pin); break;
     }
-    case 'host': await host(id); break;
+    case 'host': hostSettings(id); break;
+    case 'create-room': await host(id); break;
+    case 'fullscreen': await togglePresentation(); break;
+    case 'live-sound': await toggleLiveSound(); break;
     case 'live-answer': if (!liveRoom?.myAnswer && !connectionLost) await liveAction('answer', { choice: Number(id) }); break;
     case 'live-control': await liveAction(id); break;
     case 'kick': await liveAction('kick', { playerId: id }); break;
     case 'copy-link': await copyRoomLink(); break;
-    case 'select-address': $('#share-url').value = id + '/?pin=' + room.pin; break;
+    case 'select-address': selectRoomAddress(id); break;
     case 'retry-init': await initialize(); break;
     case 'notifications': toast('Phòng chơi nhiều thiết bị đã sẵn sàng. Tạo một phòng và mời bạn bè nhé!'); break;
     case 'help':

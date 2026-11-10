@@ -1,6 +1,6 @@
 {
   "name": "quizzo",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "Vietnamese multiplayer quiz with server-authoritative rooms",
@@ -10,6 +10,7 @@
     "start": "node server/index.mjs",
     "test": "node --test tests/*.test.mjs",
     "check": "node scripts/check.mjs",
+    "test:load": "node scripts/load-rooms.mjs",
     "build": "node scripts/build.mjs"
   }
 }

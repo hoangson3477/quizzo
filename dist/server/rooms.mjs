@@ -13,6 +13,38 @@ const token = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), b => 
 const TTL = 4 * 60 * 60 * 1000;
 const nameKey = name => name.normalize('NFKC').toLocaleLowerCase('vi-VN');
 
+export function validateSettings(input = {}) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) fail('Cài đặt phòng không hợp lệ.');
+  for (const key of ['shuffleQuestions', 'shuffleAnswers', 'speedBonus']) {
+    if (input[key] !== undefined && typeof input[key] !== 'boolean') fail('Cài đặt phòng cần giá trị bật hoặc tắt.');
+  }
+  return { shuffleQuestions: input.shuffleQuestions ?? false, shuffleAnswers: input.shuffleAnswers ?? false, speedBonus: input.speedBonus ?? true };
+}
+
+function shuffled(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const limit = Math.floor(0x100000000 / (i + 1)) * (i + 1);
+    let random;
+    do { random = crypto.getRandomValues(new Uint32Array(1))[0]; } while (random >= limit);
+    const j = random % (i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function prepareQuiz(source, settings) {
+  const quiz = structuredClone(source);
+  if (settings.shuffleQuestions) quiz.questions = shuffled(quiz.questions);
+  if (settings.shuffleAnswers) {
+    quiz.questions = quiz.questions.map(question => {
+      const order = shuffled([0, 1, 2, 3]);
+      return { ...question, answers: order.map(i => question.answers[i]), correct: order.indexOf(question.correct) };
+    });
+  }
+  return quiz;
+}
+
 export function validateQuiz(input) {
   if (!input || !Array.isArray(input.questions) || input.questions.length < 1 || input.questions.length > 30) {
     fail('Bộ quiz cần có từ 1 đến 30 câu hỏi.');
@@ -95,6 +127,7 @@ function view(room, auth, now) {
     playerCount: players.filter(p => !p.left).length,
     me: player ? players.find(p => p.id === player.id) : null,
     revision: room.version, closeReason: room.closeReason || '',
+    settings: room.settings || validateSettings(),
     question: null, myAnswer: ownAnswer ? { choice: ownAnswer.choice } : null
   };
   if (current && ['question', 'reveal', 'leaderboard', 'finished'].includes(room.status)) {
@@ -127,12 +160,13 @@ export class RoomService {
 
   async create(input) {
     const quiz = validateQuiz(input.quizId ? this.catalog.find(q => q.id === input.quizId) : input.quiz);
+    const settings = validateSettings(input.settings);
     for (let attempt = 0; attempt < 20; attempt++) {
       const random = crypto.getRandomValues(new Uint32Array(1))[0];
       const pin = String(100000 + random % 900000);
       const now = this.now();
       const room = {
-        pin, quiz, hostToken: token(), version: 0, status: 'lobby', gameId: token(),
+        pin, quiz: prepareQuiz(quiz, settings), sourceQuiz: quiz, settings, hostToken: token(), version: 0, status: 'lobby', gameId: token(),
         createdAt: now, expiresAt: now + TTL, questionIndex: -1,
         startsAt: null, deadline: null, players: {}, answers: {}
       };
@@ -217,7 +251,7 @@ export class RoomService {
         if (answers[player.id]) return { changed: false }; // Retrying the same submission never scores twice.
         const question = room.quiz.questions[room.questionIndex];
         const correct = input.choice === question.correct;
-        const points = correct ? Math.round(500 + 500 * Math.max(0, room.deadline - now) / (question.duration * 1000)) : 0;
+        const points = correct ? (room.settings?.speedBonus === false ? 1000 : Math.round(500 + 500 * Math.max(0, room.deadline - now) / (question.duration * 1000))) : 0;
         answers[player.id] = { choice: input.choice, points, receivedAt: now };
         player.score += points;
         player.correct += correct ? 1 : 0;
@@ -233,6 +267,7 @@ export class RoomService {
       }
       if (input.action === 'rematch') {
         if (room.status !== 'finished') fail('Hãy hoàn thành trận hiện tại trước.', 409);
+        room.quiz = prepareQuiz(room.sourceQuiz || room.quiz, room.settings || validateSettings());
         room.status = 'lobby'; room.gameId = token(); room.questionIndex = -1;
         room.answers = {}; room.startsAt = null; room.deadline = null;
         for (const p of Object.values(room.players)) {
