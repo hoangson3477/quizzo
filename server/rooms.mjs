@@ -192,7 +192,13 @@ export class RoomService {
       if (input.action === 'leave') {
         if (isHost) { room.status = 'closed'; room.closeReason = 'Người dẫn trò đã đóng phòng.'; }
         else if (room.status === 'lobby') delete room.players[player.id];
-        else { player.left = true; player.lastSeen = 0; }
+        else {
+          player.left = true; player.lastSeen = 0;
+          // A departing player must not keep everyone else waiting for the timer.
+          if (room.status === 'question' && Object.values(room.players).every(p => p.left || room.answers[room.questionIndex]?.[p.id])) {
+            room.status = 'reveal';
+          }
+        }
         return { changed: true };
       }
       if (room.status === 'closed') fail(room.closeReason || 'Phòng đã đóng.', 410, 'ROOM_CLOSED');
@@ -229,7 +235,10 @@ export class RoomService {
         if (room.status !== 'finished') fail('Hãy hoàn thành trận hiện tại trước.', 409);
         room.status = 'lobby'; room.gameId = token(); room.questionIndex = -1;
         room.answers = {}; room.startsAt = null; room.deadline = null;
-        for (const p of Object.values(room.players)) { p.score = 0; p.correct = 0; }
+        for (const p of Object.values(room.players)) {
+          if (p.left) delete room.players[p.id];
+          else { p.score = 0; p.correct = 0; }
+        }
         return { changed: true };
       }
       if (input.expectedStatus !== room.status || input.questionIndex !== room.questionIndex) {

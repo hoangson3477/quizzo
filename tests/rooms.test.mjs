@@ -169,6 +169,46 @@ test('host closes the room for everyone; expiry and invalid PIN are handled', as
   context.db.close();
 });
 
+test('departing last unanswered player reveals results without waiting for the deadline', async () => {
+  const context = setup();
+  try {
+    const { host, players, pin } = await populated(context);
+    await act(context, host.session, 'start');
+    context.tick(3000);
+    await act(context, players[0].session, 'answer', { choice: 1 });
+    assert.equal((await context.service.get(pin, host.session.token)).status, 'question');
+    await act(context, players[1].session, 'leave');
+    const result = await context.service.get(pin, host.session.token);
+    assert.equal(result.status, 'reveal');
+    assert.equal(result.players.find(p => p.id === players[0].room.me.id).score, 1000);
+  } finally { context.db.close(); }
+});
+
+test('rematch frees departed players and their nicknames while preserving remaining players', async () => {
+  const context = setup();
+  try {
+    const { host, players, pin } = await populated(context);
+    await act(context, host.session, 'start');
+    context.tick(3000);
+    await act(context, players[1].session, 'leave');
+    await act(context, players[0].session, 'answer', { choice: 1 });
+    await act(context, host.session, 'next');
+    await act(context, host.session, 'next');
+    context.tick(3000);
+    await act(context, players[0].session, 'answer', { choice: 3 });
+    await act(context, host.session, 'next');
+    await act(context, host.session, 'next');
+    const nextMatch = await act(context, host.session, 'rematch');
+    assert.equal(nextMatch.status, 'lobby');
+    assert.equal(nextMatch.players.length, 1);
+    assert.equal(nextMatch.players[0].score, 0);
+    assert.equal(nextMatch.players[0].correct, 0);
+    const rejoined = await context.service.join(pin, 'Người chơi 1');
+    assert.equal(rejoined.room.players.length, 2);
+    await assert.rejects(context.service.get(pin, players[1].session.token), { status: 401 });
+  } finally { context.db.close(); }
+});
+
 test('quiz validation covers duration, image URL, missing answers and limits', () => {
   assert.equal(validateQuiz(sample).questions[0].duration, 5);
   assert.throws(() => validateQuiz({ ...sample, questions: [] }), /1 đến 30/);
