@@ -83,6 +83,7 @@ async function pollLive(generation) {
     const status = $('#connection-status');
     if (status) { status.textContent = '● Đang kết nối lại…'; status.classList.add('offline'); }
     document.querySelectorAll('[data-action="live-answer"]').forEach(button => { button.disabled = true; });
+    renderLive(true);
   }
   if (room && generation === liveGeneration && liveRoom?.status !== 'closed') scheduleLivePoll(connectionLost ? 1500 : 700);
 }
@@ -97,7 +98,8 @@ async function host(id) {
   try {
     const body = custom.some(item => item.id === id) ? { quiz } : { quizId: id };
     if (quiz.serverStored) { delete body.quiz; body.libraryQuizId = id; }
-    body.settings = { shuffleQuestions: !!$('#shuffle-questions')?.checked, shuffleAnswers: !!$('#shuffle-answers')?.checked, speedBonus: $('#speed-bonus')?.checked !== false };
+    if(currentUser&&$('#teacher-room-class')?.value)body.classId=$('#teacher-room-class').value;
+    body.settings = { mode:$('#hosting-mode')?.value||'classic',gameDuration:Number($('#game-duration')?.value||180),shuffleQuestions: !!$('#shuffle-questions')?.checked, shuffleAnswers: !!$('#shuffle-answers')?.checked, speedBonus: $('#speed-bonus')?.checked !== false };
     enterRoom(await api('/api/rooms', body, null));
   } finally { if (button?.isConnected) { button.disabled = false; button.textContent = 'Tạo phòng'; } }
 }
@@ -110,6 +112,7 @@ function joinDialog(pin = '') {
       <input class="field" id="join-pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required value="${esc(pin)}" placeholder="000000">
       <label for="join-name">Biệt danh của bạn</label>
       <input class="field" id="join-name" required maxlength="22" autocomplete="nickname" placeholder="Nhà thám hiểm">
+      <label for="join-student-code">Mã học sinh (nếu phòng theo lớp)</label><input class="field" id="join-student-code" maxlength="20" autocomplete="off" placeholder="Giáo viên cung cấp riêng">
       <p class="mode-note">Máy tính, điện thoại, trình duyệt khác nhau đều có thể tham gia cùng một máy chủ.</p>
       <div id="join-error" class="error" role="alert"></div>
       <div class="modal-actions"><button type="submit" class="btn" id="join-submit">Vào phòng ${icon('arrow')}</button></div>
@@ -123,7 +126,7 @@ async function joinRoom() {
   const button = $('#join-submit');
   if (button.disabled) return;
   button.disabled = true; button.textContent = 'Đang tham gia…';
-  try { enterRoom(await api(`/api/rooms/${pin}/join`, { name }, null)); }
+  try { enterRoom(await api(`/api/rooms/${pin}/join`, { name,studentCode:$('#join-student-code')?.value||'' }, null)); }
   catch (error) { if ($('#join-error')) $('#join-error').textContent = error.message; }
   finally { if (button.isConnected) { button.disabled = false; button.textContent = 'Vào phòng'; } }
 }
@@ -134,14 +137,15 @@ async function liveAction(action, extra = {}) {
   const generation = liveGeneration;
   const session = { ...room };
   const expectedIndex = liveRoom.questionIndex;
-  if (action === 'answer') {
-    pendingChoice = extra.choice;
+  if(activeArcade()&&action==='answer')action='arcade-answer';
+  if (action === 'answer'||action==='arcade-answer') {
+    pendingChoice = 'choice' in extra ? extra.choice : extra;
     renderLive(true);
   }
   document.querySelectorAll('[data-action="live-control"]').forEach(button => { button.disabled = true; });
   try {
     const snapshot = await api(`/api/rooms/${session.pin}/actions`, {
-      action, questionIndex: expectedIndex, expectedStatus: liveRoom.status, ...extra
+      action, questionIndex: expectedIndex, expectedStatus: liveRoom.status,...(activeArcade()?{turnNonce:liveRoom.arcade?.turnNonce}:{}), ...extra
     }, session);
     if (generation !== liveGeneration) return;
     if (!liveRoom || snapshot.revision >= liveRoom.revision) liveRoom = snapshot;
@@ -184,14 +188,20 @@ function liveControl(action, label) {
 function renderLive(force = false) {
   if (!room || !liveRoom) return;
   const snapshot = liveRoom;
+  const draftKey='live:'+snapshot.pin+':'+snapshot.questionIndex+':'+snapshot.startsAt+':'+(snapshot.arcade?.turnNonce||'');
+  const typing=document.activeElement?.id==='typed-answer'&&answerDraft.key===draftKey;
+  const selection=typing?{start:document.activeElement.selectionStart,end:document.activeElement.selectionEnd}:null;
+  if(typing)answerDraft.text=document.activeElement.value;
+  prepareAnswerDraft(draftKey);
   const screen = snapshot.status + ':' + snapshot.questionIndex;
-  const key = JSON.stringify([snapshot.status, snapshot.questionIndex, snapshot.players, snapshot.myAnswer, connectionLost, pendingChoice]);
+  const key = JSON.stringify([snapshot.status, snapshot.questionIndex, snapshot.players, snapshot.myAnswer, connectionLost, pendingChoice,snapshot.arcade]);
   if (!force && key === liveRenderKey) { updateLiveClock(); return; }
   const priorKey = liveRenderKey;
   liveRenderKey = key;
   const host = room.role === 'host';
   let body = '';
-  if (snapshot.status === 'lobby') {
+  if (activeArcade()&&['arcade','finished'].includes(snapshot.status)) {body=renderArcadeBody();
+  } else if (snapshot.status === 'lobby') {
     const share = roomShareUrl();
     body = `<main class="live-lobby"><div class="eyebrow">CÙNG NHAU CHƠI. CÙNG NHAU KHÁM PHÁ.</div>
       <h1>${host ? 'Mời đồng đội vào cuộc!' : 'Bạn đã sẵn sàng! 👋'}</h1><p>${esc(snapshot.title)} · ${snapshot.total} câu hỏi</p>
@@ -205,28 +215,25 @@ function renderLive(force = false) {
       ${host ? liveControl('start', 'Bắt đầu cuộc vui') : '<div class="waiting-dots">● ● ●</div>'}
     </main>`;
   } else if (snapshot.status === 'countdown') {
-    body = `<main class="countdown-screen"><div class="eyebrow">CÂU ${snapshot.questionIndex + 1} / ${snapshot.total}</div>
+    body = `<main class="countdown-screen"><div class="eyebrow">CÂU ${activeArcade()?hostingModes[snapshot.settings.mode].name:snapshot.questionIndex + 1+' / '+snapshot.total}</div>
       <h1>Sẵn sàng chưa?</h1><div class="countdown-number" id="countdown-number">3</div><p>Câu hỏi sẽ xuất hiện cùng lúc trên mọi màn hình.</p></main>`;
   } else if (['question', 'reveal'].includes(snapshot.status)) {
     const question = snapshot.question, revealed = snapshot.status === 'reveal';
-    const selected = snapshot.myAnswer?.choice ?? pendingChoice;
+    const selected = snapshot.myAnswer ?? pendingChoice;
     body = `<main class="game-main live-question"><div class="game-meta"><span>CÂU HỎI ${snapshot.questionIndex + 1} / ${snapshot.total}</span>
       <div class="timer" id="live-seconds">${question.duration}</div>
       <strong>${snapshot.answeredCount}/${snapshot.playerCount} đã trả lời</strong></div>
       <div class="game-progress"><span id="live-time-bar" style="width:100%"></span></div>
       <h1 class="game-question">${esc(question.text)}</h1>
-      ${question.image ? `<img class="question-image" src="${esc(question.image)}" alt="Hình minh họa câu hỏi" referrerpolicy="no-referrer">` : `<div class="game-illustration">${esc(snapshot.emoji)}</div>`}
-      <div class="answers">${question.answers.map((answer, index) => `<button
-        class="answer ${revealed ? index === question.correct ? 'correct' : 'dim' : selected === index ? 'selected-answer' : selected !== null ? 'dim' : ''}"
-        ${host || revealed || selected !== null || connectionLost ? 'disabled' : ''} data-action="live-answer" data-id="${index}">
-        <span class="shape">${['▲', '◆', '●', '■'][index]}</span><span>${esc(answer)}</span>
-        ${revealed ? `<span class="distribution">${snapshot.distribution[index]} chọn</span>` : `<kbd>${index + 1}</kbd>`}
-      </button>`).join('')}</div>
+      ${question.image&&question.type!=='pin' ? `<img class="question-image" src="${esc(question.image)}" alt="Hình minh họa câu hỏi" referrerpolicy="no-referrer">` : `<div class="game-illustration">${esc(snapshot.emoji)}</div>`}
+      <div class="question-kind">${QuizzoQuestions.labels[QuizzoQuestions.typeOf(question)]}</div>
+      ${questionControls(question,{live:true,disabled:host||revealed||selected!==null||connectionLost,revealed,answer:typeof selected==='number'?{choice:selected}:selected,distribution:snapshot.distribution})}
       <div class="feedback" aria-live="polite">${revealed ? `
-        <h3>${host ? 'Đáp án đã được công bố ✨' : snapshot.myAnswer ? snapshot.myAnswer.correct ? '🎉 Chính xác! +' + snapshot.myAnswer.points + ' điểm' : '🌱 Thêm một điều mới được học!' : '⏰ Bạn chưa gửi đáp án cho câu này'}</h3>
-        <p>${esc(question.explanation || 'Đáp án đúng: ' + question.answers[question.correct])}</p>
+        ${activityResults(question,snapshot.activityResults)}
+        <h3>${!QuizzoQuestions.isGraded(question)?'Đã ghi nhận hoạt động · Không chấm điểm':host ? 'Đáp án đã được công bố ✨' : snapshot.myAnswer ? snapshot.myAnswer.correct ? '🎉 Chính xác! +' + snapshot.myAnswer.points + ' điểm' : '🌱 Thêm một điều mới được học!' : '⏰ Bạn chưa gửi đáp án cho câu này'}</h3>
+        <p>${esc(question.explanation || 'Đáp án đúng: ' + (question.correctLabel||QuizzoQuestions.answerLabel(question)))}</p>
         ${host ? liveControl('next', 'Xem bảng xếp hạng') : '<p>Chờ người dẫn trò chuyển bước tiếp theo…</p>'}
-      ` : host ? `<p>Người chơi chọn đáp án trên điện thoại. ${esc(roomRuleSummary(snapshot.settings))}.</p>${liveControl('reveal', 'Kết thúc câu hỏi')}` : selected !== null ? `<h3>${pendingChoice !== null && !snapshot.myAnswer ? '↗ Đang gửi đáp án…' : '✓ Máy chủ đã nhận đáp án'}</h3><p>Chờ mọi người trả lời hoặc đồng hồ kết thúc.</p>` : `<p>Chạm một đáp án để chọn · ${esc(roomRuleSummary(snapshot.settings))}.</p>`}</div>
+      ` : host ? `<p>Người chơi trả lời trên điện thoại. ${esc(roomRuleSummary(snapshot.settings))}.</p>${liveControl('reveal', 'Kết thúc câu hỏi')}` : selected !== null ? `<h3>${pendingChoice !== null && !snapshot.myAnswer ? '↗ Đang gửi đáp án…' : '✓ Máy chủ đã nhận đáp án'}</h3><p>Chờ mọi người trả lời hoặc đồng hồ kết thúc.</p>` : `<p>${questionInstruction(question)} · ${esc(roomRuleSummary(snapshot.settings))}.</p>`}</div>
     </main>`;
   } else if (snapshot.status === 'leaderboard') {
     body = `<main class="live-results"><div class="eyebrow">SAU CÂU HỎI ${snapshot.questionIndex + 1}</div><h1>Cuộc đua đang nóng lên 🔥</h1>${leaderboard()}
@@ -234,22 +241,25 @@ function renderLive(force = false) {
   } else if (snapshot.status === 'finished') {
     recordLiveHistory();
     body = `<main class="live-results"><div class="finish-trophy">🏆</div><h1>Hết mình, hết ý!</h1><p>${esc(snapshot.title)}</p>
-      ${snapshot.me ? `<div class="personal-result">Bạn đứng thứ <strong>#${snapshot.me.rank}</strong> · <strong>${snapshot.me.score.toLocaleString('vi-VN')}</strong> điểm · ${snapshot.me.correct}/${snapshot.total} câu đúng</div>` : ''}
+      ${snapshot.me ? `<div class="personal-result">Bạn đứng thứ <strong>#${snapshot.me.rank}</strong> · <strong>${snapshot.me.score.toLocaleString('vi-VN')}</strong> điểm · ${snapshot.me.correct}/${snapshot.scoredTotal??snapshot.total} câu đúng</div>` : ''}
       ${leaderboard(true)}<div class="live-bottom-actions">${host ? liveControl('rematch', 'Chơi một trận nữa') : '<p>Chờ người dẫn tạo trận mới, hoặc trở về thư viện.</p>'}
       <button class="btn secondary" data-action="exit">${host ? 'Đóng phòng' : 'Rời phòng'}</button></div>
-      <div class="review"><h3>Mang kiến thức về nhà 📚</h3>${snapshot.review.map((question, index) => `<div class="review-line">${host ? '💡' : question.correct ? '✅' : '🌱'} ${index + 1}. ${esc(question.text)}<br><small>Đáp án: ${esc(question.correctAnswer)}${question.explanation ? ' · ' + esc(question.explanation) : ''}</small></div>`).join('')}</div>
+      <div class="review"><h3>Mang kiến thức về nhà 📚</h3>${snapshot.review.map((question, index) => `<div class="review-line">${question.graded===false?'💬':host ? '💡' : question.correct ? '✅' : '🌱'} ${index + 1}. ${esc(question.text)}<br><small>Đáp án: ${esc(question.correctAnswer)}${question.explanation ? ' · ' + esc(question.explanation) : ''}</small></div>`).join('')}</div>
     </main>`;
   } else {
     body = `<main class="live-lobby"><div class="finish-trophy">👋</div><h1>Hẹn gặp ở cuộc vui tiếp theo!</h1><p>${esc(snapshot.closeReason || 'Phòng đã đóng.')}</p><button class="btn" data-action="leave-closed">Về trang chủ</button></main>`;
     clearTimeout(livePoll); saveSession(null);
   }
   app.innerHTML = `<div class="game-shell live-shell ${host ? 'host-shell' : 'player-shell'}">${liveHeader()}${body}</div>`;
+  if(typing&&$('#typed-answer')&&!$('#typed-answer').disabled){$('#typed-answer').focus();$('#typed-answer').setSelectionRange?.(selection.start,selection.end);}
   if (screen !== liveScreen) { window.scrollTo?.({ top: 0, behavior: 'instant' }); liveScreen = screen; }
+  updateArcadeClock();
   updatePhaseAudio();
   updateLiveClock();
 }
 
 function updateLiveClock() {
+  if(activeArcade()&&['arcade','finished'].includes(liveRoom.status)){updateArcadeClock();return;}
   if (!liveRoom || !room) return;
   const now = Date.now() + clockOffset;
   if (liveRoom.status === 'countdown') {
@@ -269,7 +279,7 @@ function recordLiveHistory() {
   if (!liveRoom.me || history.some(item => item.gameId === liveRoom.gameId)) return;
   history.unshift({
     id: liveRoom.quizId, title: liveRoom.title, gameId: liveRoom.gameId, mode: 'multiplayer',
-    score: liveRoom.me.score, correct: liveRoom.me.correct, total: liveRoom.total, date: new Date().toISOString()
+    score: liveRoom.me.score, correct: liveRoom.me.correct, total: liveRoom.scoredTotal??liveRoom.total, date: new Date().toISOString()
   });
   history = history.slice(0, 50); write('quizzo-history', history); confetti();
 }
@@ -282,6 +292,7 @@ function askExit() {
 }
 
 async function leave() {
+  if(typeof homeworkState!=='undefined')homeworkState=null;
   const session = room;
   clearLive(); clearInterval(timer); room = null; liveRoom = null; game = null;
   saveSession(null); closeModal(); page = 'home'; render();

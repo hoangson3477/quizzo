@@ -20,11 +20,61 @@ function frontend() {
   };
   vm.createContext(context);
   vm.runInContext(readFileSync(new URL('../public/vendor/qrcode.js', import.meta.url), 'utf8'), context);
-  for (const name of ['utils', 'state', 'library', 'dashboard', 'solo', 'editor', 'presentation', 'rooms']) vm.runInContext(readFileSync(new URL(`../public/js/${name}.js`, import.meta.url), 'utf8'), context);
+  for (const name of ['utils', 'state', 'question-types', 'advanced-questions', 'question-ui', 'arcade-ui', 'library', 'dashboard', 'solo', 'editor', 'presentation', 'rooms', 'teacher']) vm.runInContext(readFileSync(new URL(`../public/js/${name}.js`, import.meta.url), 'utf8'), context);
   const run = source => vm.runInContext(source, context);
   run(`custom = [{id:'local',title:'Quiz local',emoji:'🧪',questions:[{text:'2+2?',answers:['4','5','6','7'],correct:0,duration:5}]}]`);
   return { nodes, storage, run, tick: milliseconds => { now += milliseconds; } };
 }
+
+test('solo opinions and slides do not inflate correctness; advanced controls render and score typed submissions',async()=>{
+ const {run,nodes}=frontend();
+ run(`custom=[{id:'activities',title:'Activities',questions:[{type:'slide',text:'Intro',body:'Hello',answers:[],duration:30},{type:'poll',text:'Vote',answers:['A','B'],duration:30},{type:'word_cloud',text:'Word',answers:[],duration:30},{type:'puzzle',text:'Order',answers:['A','B'],correctOrder:[0,1],duration:30},{type:'slider',text:'Number',answers:[],min:0,max:100,step:5,target:50,tolerance:5,duration:30},{type:'pin',text:'Point',answers:[],image:'https://example.com/map.png',target:{x:.5,y:.5,radius:.1},duration:30}]}]`);
+ await run("startGame('activities')");run('answerSoloSubmission({ack:true})');assert.equal(run('game.correct'),0);assert.match(nodes.get('#feedback').innerHTML,/Không chấm điểm/);
+ run("game.index=1;showQuestion();answer(0);game.index=2;showQuestion();answerSoloSubmission({textAnswer:'Tò mò'});game.index=3;showQuestion();answerSoloSubmission({order:[0,1]});game.index=4;showQuestion();answerSoloSubmission({value:55});game.index=5;showQuestion();answerSoloSubmission({x:.5,y:.5});finish()");
+ assert.equal(run('game.correct'),3);assert.equal(run('game.scoredTotal'),3);assert.ok(nodes.get('#app').innerHTML.includes('3/3'));assert.ok(!nodes.get('#app').innerHTML.includes('NaN'));
+});
+
+test('arcade puzzle moves only during an unanswered personal question',()=>{
+ const {run,nodes}=frontend();
+ run(`room={role:'player'};liveRoom={settings:{mode:'treasure'},status:'arcade',question:{type:'puzzle',text:'Order',answers:['A','B'],duration:30},myAnswer:null,arcade:{phase:'question'}};prepareAnswerDraft('puzzle');answerDraft.order=[1,0];reorderPuzzleAnswer(0,1)`);
+ assert.equal(run('JSON.stringify(answerDraft.order)'),'[0,1]');assert.match(nodes.get('#answer-controls').outerHTML,/puzzle-controls/);
+ run(`liveRoom.arcade.phase='reward';reorderPuzzleAnswer(0,1)`);assert.equal(run('JSON.stringify(answerDraft.order)'),'[0,1]');
+ run(`liveRoom.arcade.phase='question';liveRoom.myAnswer={order:[0,1]};reorderPuzzleAnswer(0,1)`);assert.equal(run('JSON.stringify(answerDraft.order)'),'[0,1]');
+});
+
+test('arcade renderer keeps per-player question state, hides reward contents and displays mode-specific units',()=>{
+ const {run,nodes}=frontend();
+ run(`room={pin:'123456',role:'player'};liveRoom={settings:{mode:'cipher',gameDuration:180},status:'arcade',pin:'123456',startsAt:100,deadline:Date.now()+10000,serverNow:Date.now(),title:'Game',emoji:'💻',questionIndex:1,total:1,question:{type:'single',text:'A?',answers:['A','B'],duration:20},myAnswer:null,players:[{id:'me',name:'QA',score:20,correct:1,rank:1,attempts:1,streak:1,online:true}],me:{id:'me',name:'QA',score:20,correct:1,rank:1,attempts:1,streak:1,online:true},arcade:{phase:'reward',round:1,turnNonce:'abc',feedback:{correct:true,text:'Ready'},rewardChoices:['ORBIT','NOVA','PIXEL']}};renderLive(true)`);
+ const html=nodes.get('#app').innerHTML;assert.match(html,/ORBIT/);assert.match(html,/Kho mã ảo/);assert.ok(!html.includes('winning'));assert.match(html,/20/);
+ run("liveRoom.status='finished';liveRoom.gameId='arcade-qa';liveRoom.quizId='local';renderLive(true);renderLive(true)");assert.equal(run('history.length'),1);assert.equal(run('history[0].mode'),'arcade');
+});
+
+test('solo plays true/false, exact multi-select and normalized typed answers using the shared scoring rules',async()=>{
+  const {run}=frontend();
+  run(`custom=[{id:'mixed',title:'Mixed',questions:[{type:'true_false',text:'True?',answers:['Đúng','Sai'],correct:0,duration:20},{type:'multiple',text:'Even?',answers:['1','2','3','4'],correctAnswers:[1,3],duration:20},{type:'short_answer',text:'Capital?',answers:[],acceptedAnswers:['Hà Nội'],duration:20}]}]`);
+  await run("startGame('mixed')");run('answer(0)');assert.equal(run('game.correct'),1);
+  run('game.index=1;showQuestion();toggleAnswerChoice(1)');assert.equal(run('game.selected'),null);
+  run('toggleAnswerChoice(3);answerSoloSubmission({choices:answerDraft.choices})');assert.equal(run('game.correct'),2);
+  run("game.index=2;showQuestion();answerSoloSubmission({textAnswer:'  HÀ   NỘI  '})");assert.equal(run('game.correct'),3);assert.equal(run('game.score'),3000);
+});
+
+test('live typed answer text and multi-select choices survive player updates without revealing accepted answers',()=>{
+  const {run,nodes}=frontend();
+  run(`room={pin:'123456',role:'player'};liveRoom={status:'question',pin:'123456',startsAt:100,title:'Test',emoji:'✨',players:[],questionIndex:0,total:1,question:{type:'short_answer',text:'Capital?',answers:[],duration:20},myAnswer:null,me:{name:'Bạn'},answeredCount:0,playerCount:2,deadline:Date.now()+20000};renderLive(true)`);
+  run("document.activeElement={id:'typed-answer',value:'Hà <Nội>',selectionStart:4,selectionEnd:4};liveRoom.answeredCount=1;renderLive(true)");
+  assert.equal(run('answerDraft.text'),'Hà <Nội>');assert.match(nodes.get('#app').innerHTML,/Hà &lt;Nội&gt;/);
+  assert.doesNotMatch(nodes.get('#app').innerHTML,/acceptedAnswers/);
+  run("document.activeElement=null;liveRoom.question={type:'multiple',text:'Even?',answers:['1','2','3','4'],duration:20};answerDraft.choices=[1,3];renderLive(true);liveRoom.answeredCount=0;renderLive(true)");
+  assert.equal(run('answerDraft.choices.join()'),'1,3');assert.match(nodes.get('#app').innerHTML,/Gửi 2 đáp án/);
+});
+
+test('JSON v2 imports mixed question types and v1 still opens as a new single-choice draft',async()=>{
+  const {run}=frontend();run("currentUser={id:'qa',username:'qa'}");
+  await run(`importQuizFile({size:500,text:async()=>JSON.stringify({format:'quizzo',version:2,quiz:{title:'Typed',questions:[{type:'short_answer',text:'Capital?',acceptedAnswers:['Hà Nội']}]}})})`);
+  assert.equal(run('draft.questions[0].type'),'short_answer');assert.equal(run('draft.serverStored'),false);
+  await run(`importQuizFile({size:500,text:async()=>JSON.stringify({format:'quizzo',version:1,quiz:{title:'Old',questions:[{text:'A?',answers:['A','B','C','D'],correct:0}]}})})`);
+  assert.equal(run('draft.questions[0].type'),'single');assert.equal(run('draft.questions[0].answers.length'),4);
+});
 
 test('solo scoring, custom duration, repeated submissions and one-time history', async () => {
   const { run, nodes, storage } = frontend();
@@ -113,4 +163,53 @@ test('management library filters draft, ready and trash without rendering user H
   const html=run('libraryCards()');assert.ok(html.includes('&lt;img'));assert.ok(!html.includes('<script>'));assert.ok(html.includes('Draft'));assert.ok(!html.includes('<h3>Trash</h3>'));
   run("libraryFilter='trash'");assert.ok(run('libraryCards()').includes('<h3>Trash</h3>'));
   run("libraryFilter='ready'");assert.ok(!run('libraryCards()').includes('<h3>Draft</h3>'));
+});
+
+
+test('teacher pages escape names, preserve Free games and prevent spreadsheet formula injection',()=>{
+ const {run,nodes}=frontend();run(`currentUser={id:'teacher',email:'teacher@example.invalid',displayName:'Teacher'};teacherOwner='teacher';teacherState={plan:'free',version:0,workspace:{classes:[{id:'c',name:'<img src=x onerror=alert(1)>',students:[]}],folders:[]},limits:{classes:1},assignments:[],orders:[],aiUsage:{generate:0,analyze:0,limit:3},admin:false};page='teacher';render()`);
+ assert.ok(nodes.get('#app').innerHTML.includes('&lt;img'));assert.ok(!nodes.get('#app').innerHTML.includes('<img src=x'));assert.match(run('teacherBilling()'),/50 người/);assert.match(run('teacherBilling()'),/59.000/);
+ assert.match(run('teacherBilling()'),/Đăng ký Pro không kích hoạt AI/);assert.match(run('teacherAI()'),/disabled/);
+ assert.ok(run(`teacherCSVCell('=HYPERLINK("bad")')`).charCodeAt(1)===39);assert.ok(run(`teacherCSVCell('  =1+1')`).includes("'  =1+1"));
+ run("teacherClassDialog('c')");assert.ok(!nodes.get('#modal-root').innerHTML.includes('<img src=x'));
+ run(`teacherReportDialog({title:'Report <img src=x onerror=alert(1)>',mode:'race',questions:[{text:'Question <img src=x>',graded:true,correct:0,attempts:0},{text:'Poll',graded:false,correct:0,attempts:2}],players:[{name:'Student <img src=x>',correct:0,attempts:0,accuracy:null,gameScore:10}],detailed:false},'room')`);
+ const report=nodes.get('#modal-root').innerHTML;assert.ok(!report.includes('<img src=x'));assert.equal(report.split('Report &lt;img').length-1,1);assert.match(report,/Chưa trả lời/);assert.match(report,/Không chấm điểm/);assert.match(report,/Chưa có dữ liệu/);assert.ok(!report.includes('NaN'));assert.match(report,/10 <span>m/);
+});
+
+test('bank QR matches the published VietQR vector and encodes exact order details without external images',()=>{
+ const {run,nodes}=frontend();
+ // Official response example: https://www.vietqr.io/danh-sach-api/link-tao-ma-nhanh/api-tao-ma-qr
+ assert.equal(run(`teacherVietQR({bankBin:'970415',account:'113366668888',amount:79000,reference:'Ung Ho Quy Vac Xin'})`),'00020101021238560010A0000007270126000697041501121133666688880208QRIBFTTA53037045405790005802VN62220818Ung Ho Quy Vac Xin63043ACF');
+ const data=run(`teacherVietQR({bankBin:'970436',account:'1906690134',amount:59000,reference:'QZ8BEE85CD3C8E'})`);
+ const fields=value=>{const result={};for(let i=0;i<value.length;){const id=value.slice(i,i+2),length=Number(value.slice(i+2,i+4));assert.ok(Number.isInteger(length)&&length>0&&i+4+length<=value.length);result[id]=value.slice(i+4,i+4+length);i+=4+length;}return result;};
+ const root=fields(data),recipient=fields(fields(root['38'])['01']);assert.equal(recipient['00'],'970436');assert.equal(recipient['01'],'1906690134');assert.equal(root['54'],'59000');assert.equal(fields(root['62'])['08'],'QZ8BEE85CD3C8E');assert.equal(root['53'],'704');
+ assert.notEqual(data,run(`teacherVietQR({bankBin:'970436',account:'1906690134',amount:599000,reference:'QZSECONDORDER'})`));
+ for(const input of [{amount:-1},{amount:59000.5},{account:'<bad>'},{reference:'<img>'},{bankBin:'unknown'}])assert.throws(()=>run(`teacherVietQR(${JSON.stringify({bankBin:'970436',account:'1906690134',amount:59000,reference:'QZORDER',...input})})`));
+ run(`teacherState={bank:{bank:'Vietcombank',account:'1906690134',holder:'LE THAI HOANG SON'}};teacherOrder({reference:'QZ8BEE85CD3C8E',amount:59000,status:'pending'})`);
+ let html=nodes.get('#modal-root').innerHTML;assert.match(html,/Mã QR chuyển khoản/);assert.match(html,/<svg/);assert.ok(!html.includes('https://'));assert.match(html,/59.000đ/);
+ run(`teacherOrder({reference:'QZ8BEE85CD3C8E',amount:59000,status:'approved'})`);assert.ok(!nodes.get('#modal-root').innerHTML.includes('class="bank-qr-image"'));
+ run(`teacherOrder({reference:'<img src=x>',amount:59000,status:'pending'})`);html=nodes.get('#modal-root').innerHTML;assert.ok(!html.includes('<img src=x>'));assert.match(html,/Chưa hiển thị được QR/);
+});
+
+test('homework controls send canonical answers and never submit client-calculated scores',async()=>{
+ const {run,nodes}=frontend();run(`homeworkState={active:true,id:'homework',student:'Learner',code:'CODE',questions:[{type:'single',text:'2+2?',answers:['4','5'],duration:30}],answers:[]};game={quiz:{questions:homeworkState.questions},index:0,selected:null};let sentHomework=null;accountApi=async(path,body)=>{sentHomework=body;return {result:{correct:1,total:1,accuracy:100,score:1000,review:[]}}};`);
+ await run('homeworkAnswer(0)');assert.equal(run('sentHomework.answers[0].choice'),0);assert.equal(run('sentHomework.score'),undefined);assert.equal(run('homeworkState.active'),false);assert.ok(nodes.get('#app').innerHTML.includes('1/1'));
+});
+
+test('AI review displays escaped evidence and keeps a teacher-selected answer in the draft backup',()=>{
+ const {run,nodes}=frontend();
+ run("currentUser={id:'teacher',username:'Teacher'}; draft={id:'draft',questions:[{...emptyQuestion(),text:'Choose',answers:['a','b','c','d'],correct:2,sourceQuote:'A < B'}]};renderEditor()");
+ const markup=run('modalRoot.innerHTML');
+ assert.match(markup,/A &lt; B/);
+ assert.match(markup,/name="review-answer" value="2" checked/);
+ run("document.querySelector('input[name=\"review-answer\"]:checked').value='1';collectDraft();backupDraft()");
+ assert.equal(run("read(draftKey('draft'),null).questions[0].correct"),1);
+});
+
+test('question bank filters by tag and question text and excludes ordinary shared quizzes',()=>{
+ const {run}=frontend();
+ run("studioCollection={items:[{id:'1',bankTags:'Sinh · 10',quiz:{questions:[{text:'Quang hợp'}]}},{id:'2',quiz:{questions:[{text:'Không hiển thị'}]}}]}");
+ assert.match(run("studioBankItems('SINH')"),/Quang hợp/);
+ assert.match(run("studioBankItems('quang')"),/Chèn sau câu hiện tại/);
+ assert.doesNotMatch(run("studioBankItems('')"),/Không hiển thị/);
 });

@@ -35,10 +35,11 @@ Cookie tài khoản chứa access/refresh token, dùng `HttpOnly; SameSite=Lax; 
 
 ## Lưu quiz và phòng
 
-- Bản nháp cho phép nội dung chưa hoàn thiện. Quiz sẵn sàng có 1–30 câu, bốn đáp án/câu, một đáp án đúng, thời gian 5–120 giây; ảnh là URL http/https.
+- Bản nháp cho phép nội dung chưa hoàn thiện. Quiz sẵn sàng có 1–30 câu, thời gian 5–120 giây/câu; ảnh là URL http/https. Có `single` (2–6 lựa chọn, một đáp án đúng), `true_false` (Đúng/Sai), `multiple` (2–6 lựa chọn, ít nhất hai đáp án đúng) và `short_answer` (1–8 chuỗi được chấp nhận, 120 ký tự/chuỗi). Thiếu `type` được hiểu là `single`.
 - Một lần lưu thay metadata và toàn bộ câu hỏi trong cùng giao dịch. Version cũ bị từ chối 409; trình soạn giữ nội dung và cho lưu bản sao. Giới hạn 500 quiz/tài khoản, gồm thùng rác.
 - Xóa là soft delete, có khôi phục; chưa có xóa vĩnh viễn. Owner/origin unique giúp chuyển lại không tạo trùng.
 - Phòng lưu bản chụp quiz; sửa/xóa quiz gốc không đổi trận. Thao tác cần token host/player, ghi compare-and-swap version. Hạn phòng 4 giờ được kiểm tra khi truy cập; chưa có lịch tự dọn hàng hết hạn.
+- Migration `20261117010000_question_types.sql` chỉ mở rộng kiểm tra và chuẩn hóa payload trước giao dịch lưu; không sửa hàng cũ hoặc quyền RLS. Hàm chuẩn hóa nội bộ là SECURITY INVOKER, không cấp execute cho browser. Hai RPC ghi vẫn giữ các kiểm tra chủ sở hữu/version trước đó. Client chỉ nhận `correct`, `correctAnswers` hoặc `acceptedAnswers` khi công bố kết quả, không trong câu hỏi đang chơi.
 - Polling khoảng 700 ms; điểm và hạn giờ do máy chủ quyết định. Chưa đo tải PostgreSQL production với nhiều phòng đồng thời.
 
 ## Chuyển quiz 3.0
@@ -66,3 +67,17 @@ Nguồn cũ xác thực username/password ngay tại nguồn. Chỉ nội dung q
 - Trận thử trên Edge/PostgreSQL thật: tạo phòng, tham gia, câu hỏi, điểm, kết quả và đóng phòng. Không gửi email đăng ký trong QA. Cần người dùng thử xác nhận email và chuyển tài khoản thật.
 
 Advisor có ghi nhận có chủ đích: [authenticated SECURITY DEFINER](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable), [backend tables không có policy](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy). Đây chưa phải kiểm toán bảo mật.
+
+## Mở rộng 5.0
+
+Migration `20261118010000_advanced_activities.sql` bổ sung sáu loại vào validator JSON, giữ nguyên RLS, RPC lưu theo version và quiz cũ. Validator v1 được giữ nội bộ và thu hồi quyền gọi từ browser. Không đổi bảng/người sở hữu. Phòng tự do vẫn lưu payload qua compare-and-swap trong PostgreSQL; nonce riêng mỗi lượt tránh cộng điểm lặp. Edge version 5 vẫn bật native JWT verification.
+
+## Teacher Pro 6.0
+
+Hai migrations teacher_pro và teacher_pro_hardening bổ sung tài khoản gói, whitelist admin, đơn thanh toán, bài tập/bài nộp, báo cáo, AI jobs và thư viện chung. Tất cả bật RLS. Workspace/gói/đơn không cho browser ghi trực tiếp. Báo cáo chỉ cấp SELECT metadata cho authenticated theo owner; payload chi tiết đi qua kiểm tra gói ở Edge. Bảng bài tập/mã học sinh/bài nộp/AI jobs/thành viên chỉ backend truy cập.
+
+RPC teacher_write chỉ service_role gọi, với actor từ Supabase Auth đã xác minh ở API; SECURITY DEFINER được giới hạn hàm này để đọc email xác nhận trong auth.users, không mở quyền đọc toàn schema auth cho service role. Khóa owner theo transaction cho quota và version. Duyệt đơn khóa hàng, kiểm tra whitelist email đã xác nhận, gia hạn một lần. Giá và số tiền do server cố định.
+
+Báo cáo lưu từ trạng thái phòng do server quyết định, update theo gameId/version. Mã học sinh được server kiểm tra và gắn studentId; không ghép danh tính từ biệt danh tự do. Bài nộp chốt dưới khóa hàng, kiểm tra hạn/đóng bài, khóa duy nhất assignment/student, không nhận điểm do client gửi.
+
+AI job có reservation và claim một lần, hạn mức theo owner/kind, job lỗi không tính lượt; job treo quá 10 phút được hoàn khi đặt lượt tiếp. Chỉ Vercel nội bộ nhận lease; đường dẫn internal bị gateway public từ chối. Shared collection giữ snapshot quiz riêng, quyền owner/view/edit, CAS version và kiểm tra Pro phía server.

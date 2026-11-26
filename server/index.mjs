@@ -12,6 +12,7 @@ import { sqliteAdapter } from './sqlite-adapter.mjs';
 import { AccountService } from './accounts.mjs';
 import { LibraryService } from './library.mjs';
 import { migrateLocal } from './migrations.mjs';
+import { handleTeacherAI } from './teacher-ai.mjs';
 import { supabaseGateway } from './supabase-gateway.mjs';
 import { importFromLegacySource } from './legacy-source.mjs';
 
@@ -39,7 +40,7 @@ const server = http.createServer(async (incoming, outgoing) => {
       const chunks = [];
       for await (const chunk of incoming) {
         size += chunk.length;
-        if (size > 120000) { outgoing.writeHead(413); outgoing.end('Payload too large'); return; }
+        if (size > 2900000) { outgoing.writeHead(413); outgoing.end('Payload too large'); return; }
         chunks.push(chunk);
       }
       const options = { method: incoming.method, headers: { ...incoming.headers, 'cf-connecting-ip': incoming.socket.remoteAddress || 'local' } };
@@ -55,7 +56,7 @@ const server = http.createServer(async (incoming, outgoing) => {
         outgoing.writeHead(response.status,responseHeaders);
         outgoing.end(Buffer.from(await response.arrayBuffer()));return;
       }
-      const response = useSupabase?await supabaseGateway(apiRequest,process.env,addresses):await handleApi(apiRequest, service, quizzes, addresses, services);
+      const response = requestUrl.pathname.startsWith('/api/teacher/internal/')?new Response('{}',{status:404}):useSupabase?(await handleTeacherAI(apiRequest,process.env,r=>supabaseGateway(r,process.env,addresses))||await supabaseGateway(apiRequest,process.env,addresses)):await handleApi(apiRequest, service, quizzes, addresses, services);
       outgoing.writeHead(response.status, Object.fromEntries(response.headers));
       outgoing.end(Buffer.from(await response.arrayBuffer()));
       return;

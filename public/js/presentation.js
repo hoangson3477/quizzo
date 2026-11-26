@@ -27,12 +27,14 @@ function selectRoomAddress(address) {
   renderLive(true);
 }
 
-function hostSettings(id) {
+async function hostSettings(id) {
+  if(currentUser&&authProvider==='supabase')try{await loadTeacher();}catch{toast('Chưa tải được danh sách lớp. Bạn vẫn có thể tạo phòng tự do.');}
   const quiz = getQuiz(id);
   if (!quiz) return;
   modal(`${modalHead('Đặt nhịp cho cuộc vui')}
     <p>${esc(quiz.title)} · ${quiz.questions.length} câu hỏi</p>
-    <div class="room-settings">
+    ${currentUser&&teacherOwner===currentUser.id&&teacherState?'<label for="teacher-room-class">Lớp học (không bắt buộc)</label><select class="field" id="teacher-room-class"><option value="">Phòng tự do — biệt danh</option>'+teacherState.workspace.classes.filter((_,i)=>teacherPro()||i===0).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')+'</select><p>Mỗi học sinh nhập mã riêng để kết quả gắn đúng lớp. Bạn cần đăng nhập để lưu báo cáo.</p>':''}
+    <div class="hosting-mode-grid">${Object.entries(hostingModes).map(([key,m])=>`<button type="button" class="mode-card ${key==='classic'?'active':''}" data-action="select-mode" data-id="${key}" aria-pressed="${key==='classic'}"><span>${m.icon}</span><strong>${m.name}</strong><small>${m.description}</small></button>`).join('')}</div><input type="hidden" id="hosting-mode" value="classic"><label for="game-duration">Thời lượng cho chế độ tự do</label><select class="field" id="game-duration"><option value="60">1 phút</option><option value="180" selected>3 phút</option><option value="300">5 phút</option><option value="600">10 phút</option></select><p class="sample-note">Chế độ tự do chỉ dùng câu hỏi có chấm điểm; bình chọn, đám mây từ và slide dùng trong Cổ điển.</p><div class="room-settings">
       <label class="setting-row" for="shuffle-questions"><span><strong>Xáo thứ tự câu hỏi</strong><small>Một thứ tự chung cho tất cả người chơi.</small></span><input type="checkbox" id="shuffle-questions"></label>
       <label class="setting-row" for="shuffle-answers"><span><strong>Xáo vị trí đáp án</strong><small>Giữ đúng đáp án khi đổi vị trí.</small></span><input type="checkbox" id="shuffle-answers"></label>
       <label class="setting-row" for="speed-bonus"><span><strong>Thưởng trả lời nhanh</strong><small>Bật: 500–1.000 điểm. Tắt: đúng được 1.000 điểm.</small></span><input type="checkbox" id="speed-bonus" checked></label>
@@ -42,6 +44,7 @@ function hostSettings(id) {
 }
 
 function roomRuleSummary(settings = {}) {
+  if(settings.mode&&settings.mode!=='classic')return `${hostingModes[settings.mode].name} · ${settings.gameDuration/60} phút · Tự trả lời theo nhịp riêng`;
   return `${settings.speedBonus === false ? 'Đúng: 1.000 điểm' : 'Trả lời nhanh, điểm cao'}${settings.shuffleQuestions ? ' · Xáo câu' : ''}${settings.shuffleAnswers ? ' · Xáo đáp án' : ''}`;
 }
 

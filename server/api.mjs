@@ -1,3 +1,4 @@
+import { handleTeacherApi } from './teacher-api.mjs';
 import { GameError } from './rooms.mjs';
 import { requestSession, sessionCookie } from './accounts.mjs';
 
@@ -18,7 +19,8 @@ async function handleApiCore(request, service, catalog, network = null, services
   const url = new URL(request.url);
   const path = url.pathname;
   try {
-    const { accounts, library } = services;
+    const { accounts, library, teacher } = services;
+    if(teacher){const result=await handleTeacherApi(request,teacher,library);if(result)return result;}
     const session = requestSession(request);
     if (request.method === 'GET' && path === '/api/auth/me' && accounts) return json({ user: await accounts.current(session) });
     if (request.method === 'GET' && path === '/api/library' && library) {
@@ -83,11 +85,14 @@ async function handleApiCore(request, service, catalog, network = null, services
         if (body.libraryQuizId) {
           if (!library) throw new GameError('Thư viện chưa sẵn sàng.', 503);
           const user = await accounts.require(session);
-          return json(await service.create({ quiz: await library.playable(user.id, body.libraryQuizId), settings: body.settings }), 201);
+          const c=body.classId&&teacher?await teacher.classFor(user,body.classId):null;
+          return json(await service.create({ quiz: await library.playable(user.id, body.libraryQuizId), settings: body.settings },{owner:user.id,classId:c?.id,roster:c?.students}),201);
         }
-        return json(await service.create(body), 201);
+        const user=accounts?await accounts.current(session):null;
+        const c=user&&body.classId&&teacher?await teacher.classFor(user,body.classId):null;
+        return json(await service.create(body,{owner:user?.id,classId:c?.id,roster:c?.students}),201);
       }
-      if (match?.[2] === 'join') return json(await service.join(match[1], body.name));
+      if (match?.[2] === 'join') return json(await service.join(match[1], body.name,body.studentCode));
       if (match?.[2] === 'actions') return json(await service.act(match[1], auth, body));
     }
     if (request.method === 'GET' && match && !match[2]) return json(await service.get(match[1], auth));

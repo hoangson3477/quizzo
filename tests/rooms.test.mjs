@@ -210,7 +210,7 @@ test('rematch frees departed players and their nicknames while preserving remain
 });
 
 test('room settings validate types and preserve compatible defaults', () => {
-  assert.deepEqual(validateSettings(), { shuffleQuestions: false, shuffleAnswers: false, speedBonus: true });
+  assert.deepEqual(validateSettings(), { shuffleQuestions: false, shuffleAnswers: false, speedBonus: true,mode:'classic',gameDuration:180 });
   for (const invalid of [null, [], { speedBonus: 'false' }, { shuffleAnswers: 1 }]) assert.throws(() => validateSettings(invalid));
 });
 
@@ -280,9 +280,9 @@ test('legacy persisted rooms keep speed scoring and remain playable', async () =
 test('quiz validation covers duration, image URL, missing answers and limits', () => {
   assert.equal(validateQuiz(sample).questions[0].duration, 5);
   assert.throws(() => validateQuiz({ ...sample, questions: [] }), /1 đến 30/);
-  assert.throws(() => validateQuiz({ ...sample, questions: [{ ...sample.questions[0], duration: 0 }] }), /thời gian/);
+  assert.throws(() => validateQuiz({ ...sample, questions: [{ ...sample.questions[0], duration: 0 }] }), /thời gian/i);
   assert.throws(() => validateQuiz({ ...sample, questions: [{ ...sample.questions[0], image: 'javascript:alert(1)' }] }), /ảnh/);
-  assert.throws(() => validateQuiz({ ...sample, questions: [{ ...sample.questions[0], answers: ['a'] }] }), /bốn đáp án/);
+  assert.throws(() => validateQuiz({ ...sample, questions: [{ ...sample.questions[0], answers: ['a'] }] }), /2 đến 6/);
 });
 
 test('API enforces auth and origin, returns metadata without answers, rejects malformed input', async () => {

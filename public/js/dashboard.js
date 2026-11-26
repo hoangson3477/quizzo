@@ -19,6 +19,7 @@ function sidebar() {
     ${[['home', 'home', 'Tổng quan'], ['discover', 'compass', 'Khám phá'], ['library', 'book', 'Thư viện của tôi'], ['reports', 'chart', 'Báo cáo']].map(([id, symbol, label]) => `
       <button class="nav-item ${page === id ? 'active' : ''}" data-action="nav" data-id="${id}">${icon(symbol)}${label}${id === 'library' ? `<span class="count">${count}</span>` : ''}</button>
     `).join('')}
+    <button class="nav-item" data-action="teacher-open">${icon('users')}Không gian giáo viên</button>
     <div class="sidebar-bottom"><div class="upgrade"><span class="spark">✨</span><h4>Ý tưởng hay, quiz chất!</h4><p>Biến kiến thức của bạn thành<br>cuộc vui cho tất cả mọi người.</p><button data-action="create">Tạo quiz của bạn ${icon('arrow')}</button></div>
       <button class="nav-item" data-action="help">${icon('help')}Trợ giúp & hướng dẫn</button>
       <div class="profile" role="button" tabindex="0" data-action="account"><span class="avatar">🧑🏻‍🚀</span><div><strong>${esc(currentUser?.displayName || 'Nhà thám hiểm')}</strong><small>${currentUser ? (authProvider==='supabase'?'':'@')+esc(currentUser.username) : 'Đăng nhập để lưu quiz'}</small></div></div>
@@ -42,7 +43,7 @@ function recentActivity() {
   const last = history[0];
   return `<div class="bottom-row"><section><div class="section-heading"><h2>Tiếp tục cuộc vui</h2><button class="text-link" data-action="nav" data-id="reports">Lịch sử ${icon('arrow')}</button></div>
     <div class="activity-card"><div class="activity"><span class="activity-icon">${getQuiz(last?.id)?.emoji || '🚀'}</span>
-      <div>${last ? `<strong>${esc(last.title)}</strong><p>${last.correct}/${last.total} câu đúng · ${last.score.toLocaleString('vi-VN')} điểm</p>` : '<div class="empty-activity">Hành trình mới đang chờ bạn.<br>Chọn một bộ quiz để bắt đầu nhé!</div>'}</div>
+      <div>${last ? `<strong>${esc(last.title)}</strong><p>${last.correct}/${last.total} câu đúng · ${last.score.toLocaleString('vi-VN')} ${last.mode==='arcade'?hostingModes[last.gameMode]?.unit||'điểm':'điểm'}</p>` : '<div class="empty-activity">Hành trình mới đang chờ bạn.<br>Chọn một bộ quiz để bắt đầu nhé!</div>'}</div>
       ${last && getQuiz(last.id) ? `<button class="btn secondary" data-action="play" data-id="${esc(last.id)}">Chơi lại ${icon('arrow')}</button>` : '<button class="btn secondary" data-action="random">Chơi thử</button>'}
     </div></div></section>
     <section><div class="section-heading"><h2>Một chút cảm hứng ✨</h2></div><div class="tip-card"><span class="bulb">💡</span><div><h4>Càng tò mò, càng khám phá!</h4><p>Mỗi câu trả lời sai là một điều mới được học.<br>Cứ chơi hết mình, kiến thức sẽ theo bạn.</p></div></div></section>
@@ -52,7 +53,7 @@ function recentActivity() {
 function render() {
   clearInterval(timer);
   const library = page === 'library', reports = page === 'reports';
-  const title = library ? 'Thư viện của tôi' : reports ? 'Báo cáo' : page === 'discover' ? 'Khám phá' : 'Tổng quan';
+  const title = page==='teacher'?'Không gian giáo viên':library ? 'Thư viện của tôi' : reports ? 'Báo cáo' : page === 'discover' ? 'Khám phá' : 'Tổng quan';
   app.innerHTML = `<div class="app-shell">${sidebar()}<main class="main">
     <header class="topbar"><div class="breadcrumb">Không gian của bạn <span>›</span><strong>${title}</strong></div>
       <div class="mobile-brand">${brand()}</div><div class="top-actions"><button class="btn secondary" data-action="join">${icon('users')}Tham gia trò chơi</button><button class="btn" data-action="create">${icon('plus')}Tạo quiz</button><button class="icon-btn" data-action="notifications" aria-label="Thông báo">${icon('bell')}<i class="notification-dot"></i></button></div>
@@ -61,7 +62,7 @@ function render() {
       <h1>${library ? 'Góc sáng tạo của bạn 📚' : reports ? 'Mỗi lần chơi, một bước tiến 📈' : 'Hôm nay, mình chơi gì? 👋'}</h1>
       <p>${library ? 'Những ý tưởng của bạn và các bộ quiz đáng lưu giữ.' : reports ? 'Nhìn lại hành trình khám phá kiến thức của bạn.' : 'Một chút tò mò, một chút thử thách. Thật nhiều niềm vui.'}</p></div>
       <span class="date">${icon('calendar')}${new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'long' }).format(new Date())}</span></div>
-      ${reports ? renderReports() : library ? libraryPage() : `
+      ${page==='teacher'?teacherPage():reports ? renderReports() : library ? libraryPage() : `
         ${library ? '' : hero()}
         <div class="section-heading"><h2>${library ? 'Bộ sưu tập của bạn' : 'Khám phá điều thú vị'} <small>${library ? new Set([...custom.map(q => q.id), ...saved]).size : quizzes.length} bộ quiz</small></h2>
           <button class="text-link" data-action="${library ? 'create' : 'view-all'}">${library ? 'Tạo bộ quiz mới' : 'Xem tất cả'} ${icon('arrow')}</button></div>
@@ -71,7 +72,7 @@ function render() {
       `}
       <footer class="footer"><span>© 2026 Quizzo. Made for curious minds.</span><span><a href="#" data-action="about">Về Quizzo</a><a href="#" data-action="privacy">Quyền riêng tư</a><span>Tiếng Việt</span></span></footer>
     </div></main></div>`;
-  if (!reports && !library) renderCards();
+  if (!reports && !library && page!=='teacher') renderCards();
 }
 
 function renderCards() {
@@ -84,8 +85,8 @@ function renderCards() {
 
 function renderReports() {
   if (!history.length) return '<div class="empty">Báo cáo sẽ xuất hiện sau khi bạn hoàn thành một lượt chơi.<br><br><button class="btn" data-action="random">Bắt đầu thử thách</button></div>';
-  return `<div class="stats"><div class="stat"><strong>${history.length}</strong><small>Lượt chơi hoàn thành</small></div><div class="stat"><strong>${Math.max(...history.map(item => item.score)).toLocaleString('vi-VN')}</strong><small>Điểm cao nhất</small></div><div class="stat"><strong>${Math.round(history.reduce((sum, item) => sum + item.correct, 0) / history.reduce((sum, item) => sum + item.total, 0) * 100)}%</strong><small>Tỷ lệ trả lời đúng</small></div></div>
-    <div class="review"><h3>Lịch sử chơi của bạn</h3>${history.map(item => `<div class="activity review-line"><span class="activity-icon">${item.mode === 'multiplayer' ? '🏆' : getQuiz(item.id)?.emoji || '🌟'}</span><div><strong>${esc(item.title)}</strong><p>${new Date(item.date).toLocaleDateString('vi-VN')} · ${item.correct}/${item.total} câu đúng · ${item.score.toLocaleString('vi-VN')} điểm${item.mode === 'multiplayer' ? ' · Chơi cùng nhau' : ''}</p></div>${getQuiz(item.id) ? `<button class="btn secondary" data-action="play" data-id="${esc(item.id)}">Chơi lại</button>` : ''}</div>`).join('')}</div>`;
+  return `<div class="stats"><div class="stat"><strong>${history.length}</strong><small>Lượt chơi hoàn thành</small></div><div class="stat"><strong>${Math.max(0,...history.filter(item=>item.mode!=='arcade').map(item => item.score)).toLocaleString('vi-VN')}</strong><small>Điểm cao nhất</small></div><div class="stat"><strong>${Math.round(history.reduce((sum, item) => sum + item.correct, 0) / Math.max(1,history.reduce((sum, item) => sum + item.total, 0)) * 100)}%</strong><small>Tỷ lệ trả lời đúng</small></div></div>
+    <div class="review"><h3>Lịch sử chơi của bạn</h3>${history.map(item => `<div class="activity review-line"><span class="activity-icon">${item.mode === 'multiplayer' ? '🏆' : getQuiz(item.id)?.emoji || '🌟'}</span><div><strong>${esc(item.title)}</strong><p>${new Date(item.date).toLocaleDateString('vi-VN')} · ${item.correct}/${item.total} câu đúng · ${item.score.toLocaleString('vi-VN')} ${item.mode==='arcade'?hostingModes[item.gameMode]?.unit||'điểm':'điểm'}${item.mode === 'multiplayer' ? ' · Chơi cùng nhau' : ''}</p></div>${getQuiz(item.id) ? `<button class="btn secondary" data-action="play" data-id="${esc(item.id)}">Chơi lại</button>` : ''}</div>`).join('')}</div>`;
 }
 
 function detail(id) {

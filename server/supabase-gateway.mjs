@@ -7,7 +7,7 @@ export async function supabaseGateway(request,env,network=null,fetcher=fetch){
   try{
     const response=await fetcher(env.SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/quizzo-api',{
       method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+env.SUPABASE_FUNCTION_JWT,'Content-Type':'application/json'},
-      body:JSON.stringify({path:url.pathname+url.search,method:request.method,body:text,origin:url.origin,headers:{cookie:request.headers.get('cookie')||'',authorization:request.headers.get('authorization')||'','content-type':request.headers.get('content-type')||'','x-quizzo-user':request.headers.get('x-quizzo-user')||'','cf-connecting-ip':request.headers.get('cf-connecting-ip')||''}}),signal:AbortSignal.timeout(url.pathname.startsWith('/api/migration/')?60000:15000)
+      body:JSON.stringify({path:url.pathname+url.search,method:request.method,body:text,origin:url.origin,headers:{cookie:request.headers.get('cookie')||'',authorization:request.headers.get('authorization')||'','content-type':request.headers.get('content-type')||'','x-quizzo-user':request.headers.get('x-quizzo-user')||'','x-quizzo-ai-token':request.headers.get('x-quizzo-ai-token')||'','cf-connecting-ip':request.headers.get('cf-connecting-ip')||''}}),signal:AbortSignal.timeout(url.pathname.startsWith('/api/migration/')?60000:15000)
     });
     const headers=new Headers(response.headers);headers.set('Cache-Control','no-store');headers.delete('access-control-allow-origin');
     if(url.protocol==='http:'&&headers.has('set-cookie'))headers.set('set-cookie',headers.get('set-cookie').replace(/;\s*Secure/ig,''));

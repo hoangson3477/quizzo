@@ -7,7 +7,7 @@ async function accountApi(path, body) {
   const headers = { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) };
   if (currentUser) headers['X-Quizzo-User'] = currentUser.id;
   let response;
-  try { response = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(path.startsWith('/api/migration/')?60000:20000) }); }
+  try { response = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(path.startsWith('/api/migration/')||path.startsWith('/api/teacher/ai/')?60000:20000) }); }
   catch { throw new Error('Chưa kết nối được máy chủ. Nội dung đang soạn vẫn được giữ trên thiết bị này.'); }
   let data;
   try { data = await response.json(); } catch { throw new Error('Máy chủ trả về dữ liệu không hợp lệ.'); }
@@ -77,7 +77,7 @@ function libraryPage() {
     ${libraryError ? `<div class="library-notice error" role="alert">${esc(libraryError)} <button class="text-link" data-action="refresh-library">Thử tải lại</button></div>` : ''}
     ${pending ? `<div class="library-notice">✍ Có nội dung đang soạn trên thiết bị này. <button class="text-link" data-action="resume-draft">Tiếp tục soạn</button></div>` : ''}
     ${legacyQuizzes.length ? `<div class="library-notice">📦 Có ${legacyQuizzes.length} quiz từ phiên bản cũ trên trình duyệt. <button class="text-link" data-action="migrate-local">Chọn quiz để chuyển vào tài khoản</button></div>` : ''}
-    ${authProvider==='supabase'?'<div class="library-notice">Đã có thư viện trước khi chuyển sang Supabase? <button class="text-link" data-action="legacy-account">Chuyển quiz từ tài khoản cũ</button></div>':''}
+    ${authProvider==='supabase'&&legacySource!=='none'?'<div class="library-notice">Đã có thư viện trước khi chuyển sang Supabase? <button class="text-link" data-action="legacy-account">Chuyển quiz từ tài khoản cũ</button></div>':''}
     <div class="library-toolbar"><div class="chips">${[['all','Tất cả',active.length],['ready','Sẵn sàng',active.filter(q => q.status === 'ready').length],['draft','Bản nháp',active.filter(q => q.status === 'draft').length],['trash','Thùng rác',trash.length]].map(([key,label,count]) => `<button class="chip ${libraryFilter === key ? 'active' : ''}" data-action="library-filter" data-id="${key}">${label} <span>${count}</span></button>`).join('')}</div>
       <button class="text-link" data-action="refresh-library">↻ Làm mới</button></div>
     <div class="library-search-row"><label class="search">${icon('search')}<input id="search-input" placeholder="Tìm theo tên hoặc chủ đề…" aria-label="Tìm bộ câu hỏi" value="${esc(search)}"></label><select class="field" id="library-sort" aria-label="Sắp xếp quiz"><option value="updated" ${librarySort === 'updated' ? 'selected' : ''}>Sửa gần nhất</option><option value="created" ${librarySort === 'created' ? 'selected' : ''}>Tạo gần nhất</option><option value="title" ${librarySort === 'title' ? 'selected' : ''}>Tên A → Z</option></select><button class="btn secondary" data-action="import-json">Nhập JSON</button><input type="file" id="quiz-import-file" accept="application/json,.json" hidden></div>
@@ -108,7 +108,7 @@ async function fullQuiz(id) {
 }
 
 function downloadQuiz(document) {
-  const blob = new Blob([JSON.stringify({ format: 'quizzo', version: 1, quiz: document }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ format: 'quizzo', version: 2, quiz: document }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob), link = documentNode('a');
   link.href = url; link.download = 'quizzo-' + (document.title || 'quiz').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0,60) + '.json';
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -137,14 +137,16 @@ async function importQuizFile(file) {
   if (!file || file.size > 100000) throw new Error('Chọn một tệp JSON nhỏ hơn 100 KB.');
   let data;
   try { data = JSON.parse(await file.text()); } catch { throw new Error('Tệp JSON không hợp lệ.'); }
-  if (data.format !== 'quizzo' || data.version !== 1 || !data.quiz) throw new Error('Cần tệp Quizzo JSON phiên bản 1.');
+  if (data.format !== 'quizzo' || ![1,2].includes(data.version) || !data.quiz) throw new Error('Cần tệp Quizzo JSON phiên bản 1 hoặc 2.');
   // Opening an import creates a local draft first. Nothing is uploaded until Save is clicked.
   draft = { ...data.quiz, id: newQuizId(), version: undefined, serverStored: false, status: 'draft' };
-  if (typeof draft.title!=='string' || draft.title.length>80 || !Array.isArray(draft.questions) || draft.questions.length > 30 || draft.questions.some(q => !q || typeof q.text!=='string' || q.text.length>240 || !Array.isArray(q.answers) || q.answers.length !== 4 || q.answers.some(a=>typeof a!=='string'||a.length>120) || (q.image && (!/^https?:\/\//i.test(q.image) || (()=>{try{const url=new URL(q.image);return !!(url.username||url.password);}catch{return true;}})())))) throw new Error('Cấu trúc câu hỏi chưa đúng (tối đa 30 câu, bốn đáp án/câu; ảnh dùng URL http/https).');
+  if(typeof draft.title!=='string'||draft.title.length>80||!Array.isArray(draft.questions)||draft.questions.length>30)throw new Error('Tệp quiz không hợp lệ.');
+  draft.questions=draft.questions.map(q=>QuizzoQuestions.normalizeQuestion(q,false));
   draftIndex = 0; renderEditor(); backupDraft();
 }
 
 function legacyAccountDialog(){
+  if(legacySource==='none')return toast('Mở bản local hoặc địa chỉ Quizzo cũ để chuyển thư viện, rồi đăng nhập cùng email tại đây.');
   modal(`${modalHead('Chuyển thư viện tài khoản cũ')}<p>Đăng nhập cũ được xác minh tại máy chủ cũ, không chuyển mật khẩu sang Supabase. Quiz sẽ được sao chép vào tài khoản email hiện tại; dữ liệu gốc không bị xóa.</p><form id="legacy-account-form"><input type="hidden" id="legacy-source" value="${legacySource}"><p>Đang chuyển thư viện từ bản <strong>${legacySource==='local'?'local':'online'}</strong> trước Supabase. Mở địa chỉ tương ứng nếu muốn chuyển nguồn còn lại.</p><label for="legacy-username">Tên đăng nhập cũ</label><input class="field" id="legacy-username" required maxlength="30" autocomplete="off"><label for="legacy-password">Mật khẩu cũ</label><input class="field" type="password" id="legacy-password" required maxlength="128" autocomplete="off"><p id="legacy-progress" class="sample-note" role="status"></p><button class="btn auth-submit" type="submit">Xác minh và chuyển quiz</button></form>`);
 }
 

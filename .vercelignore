@@ -1,0 +1,13 @@
+# Upload only the Vercel entry point, its gateway and the public UI.
+/*
+!api
+!public
+!server
+/server/*
+!/server/supabase-gateway.mjs
+!/server/teacher-ai.mjs
+!/server/document-import.mjs
+!package-lock.json
+!package.json
+!vercel.json
+!.vercelignore

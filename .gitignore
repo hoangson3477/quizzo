@@ -8,3 +8,5 @@ library-preview.png
 .env.*
 !.env.example
 supabase-migration-data/
+.vercel/
+supabase/.temp/

@@ -23,6 +23,8 @@ export class SupabaseClient {
       if(code==='PT409'){status=409;code='VERSION_CONFLICT';}
       if(code==='PT404'){status=404;code='QUIZ_NOT_FOUND';}
       if(code==='42501')status=403;
+      if(code==='PT402')throw new GameError('Bạn đã đạt hạn mức của gói hoặc cần Teacher Pro.',402,'PLAN_LIMIT');
+      if(code==='PT429')throw new GameError('Bạn thao tác quá nhanh. Hãy đợi một phút.',429,'RATE_LIMIT');
       if(['22023','22P02','23514'].includes(code))status=400;
       const message=messages[code]||(status===409?'Dữ liệu vừa thay đổi. Hãy tải lại hoặc lưu thành bản sao.':status===404?'Không tìm thấy bộ quiz.':status===401?'Phiên đăng nhập hết hạn. Hãy đăng nhập lại.':status===403?'Bạn không có quyền truy cập dữ liệu này.':status===400?'Kiểm tra lại nội dung quiz hoặc thông tin đăng nhập.':'Supabase chưa thực hiện được thao tác. Hãy thử lại.');
       throw new GameError(message,status>=500?503:status,code);
@@ -106,7 +108,7 @@ export class SupabaseLibrary {
 }
 
 export class SupabaseRoomRepository {
-  constructor(client){this.client=client;}
+  constructor(client,teacher=null){this.client=client;this.teacher=teacher;}
   async get(pin){const rows=await this.client.table('quizzo_rooms',{pin:'eq.'+pin,select:'payload',limit:'1'},{admin:true});return rows[0]?.payload||null;}
   async insert(room){
     const rows=await this.client.table('quizzo_rooms',{on_conflict:'pin'},{method:'POST',admin:true,headers:{Prefer:'resolution=ignore-duplicates,return=representation'},body:{pin:room.pin,version:room.version,expires_at:room.expiresAt,payload:room}});
@@ -114,6 +116,7 @@ export class SupabaseRoomRepository {
   }
   async replace(room,expected){
     const rows=await this.client.table('quizzo_rooms',{pin:'eq.'+room.pin,version:'eq.'+expected},{method:'PATCH',admin:true,headers:{Prefer:'return=representation'},body:{version:room.version,expires_at:room.expiresAt,payload:room}});
+    if(rows.length===1&&this.teacher)try{await this.teacher.persistReport(room);}catch{console.error('Teacher report persistence failed');}
     return rows.length===1;
   }
 }

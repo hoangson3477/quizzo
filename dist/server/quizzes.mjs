@@ -7,3 +7,18 @@ const quizzes=[
  {id:'math',title:'Thử thách trí óc siêu tốc',category:'Toán học',label:'TOÁN HỌC & LOGIC',theme:'custom',emoji:'🧩',author:'Quizzo Studio',avatar:'⚡',plays:'1,2k',rating:'4.8',desc:'Khởi động trí óc với những phép tính và câu đố logic nhanh.',questions:[q('Số tiếp theo trong dãy 2, 4, 8, 16 là gì?',['18','24','32','64'],2,'Mỗi số gấp đôi số đứng trước nó.'),q('Một tam giác có tổng các góc bằng bao nhiêu?',['90°','180°','270°','360°'],1,'Trong hình học Euclid, tổng ba góc của tam giác bằng 180°.'),q('25% của 200 là bao nhiêu?',['25','40','50','75'],2,'25% bằng một phần tư; 200 chia 4 bằng 50.'),q('Số nào là số nguyên tố?',['9','15','21','17'],3,'17 chỉ có hai ước nguyên dương là 1 và 17.')]}
 ];
 export { quizzes };
+// A mixed sample lets visitors try the new interactions before creating a quiz.
+quizzes.unshift({id:'question-types',title:'Bốn kiểu câu hỏi, một cuộc vui',category:'Toán học',label:'THỬ CÁCH CHƠI MỚI',theme:'custom',emoji:'🎛️',author:'Quizzo Studio',avatar:'✨',plays:'Mẫu',rating:'Mẫu',desc:'Thử Đúng/Sai, sáu lựa chọn, chọn nhiều và tự gõ đáp án trong cùng một bộ.',questions:[
+  {type:'true_false',text:'Hai cộng hai bằng bốn.',answers:['Đúng','Sai'],correct:0,duration:60,explanation:'2 + 2 = 4. Câu Đúng/Sai luôn có hai lựa chọn cố định.'},
+  {type:'single',text:'Chữ cái nào đứng ngay sau E?',answers:['A','B','C','D','E','F'],correct:5,duration:60,explanation:'F đứng ngay sau E trong bảng chữ cái Latin.'},
+  {type:'multiple',text:'Chọn tất cả các số chẵn.',answers:['1','2','3','4'],correctAnswers:[1,3],duration:60,explanation:'2 và 4 là số chẵn. Chọn đúng đủ bộ, không chọn thừa để nhận điểm.'},
+  {type:'short_answer',text:'Thủ đô của Việt Nam là thành phố nào?',answers:[],acceptedAnswers:['Hà Nội','Hanoi'],duration:60,explanation:'Đáp án được chấp nhận trong câu này: Hà Nội hoặc Hanoi. Không phân biệt chữ hoa/thường và khoảng trắng thừa.'}
+]});
+quizzes.unshift({id:'creative-activities',title:'Phòng thí nghiệm câu hỏi',category:'Khoa học',label:'SÁU TƯƠNG TÁC MỚI',theme:'science',emoji:'🧪',author:'Quizzo Studio',avatar:'✨',plays:'Mẫu',rating:'Mẫu',desc:'Thử sắp xếp, ước lượng, chọn điểm trên ảnh, bình chọn, đám mây từ và slide.',questions:[
+ {type:'slide',text:'Chào mừng đến phòng thí nghiệm!',body:'Một bộ quiz có thể trộn câu hỏi và hoạt động.\nBa câu tiếp theo được chấm điểm; bình chọn và từ khóa chỉ để chia sẻ ý kiến.',answers:[],duration:60},
+ {type:'puzzle',text:'Sắp xếp các giai đoạn của cây theo thứ tự phát triển.',answers:['Hạt','Nảy mầm','Cây non','Cây trưởng thành'],correctOrder:[0,1,2,3],duration:60,explanation:'Từ hạt, cây nảy mầm rồi phát triển thành cây non và cây trưởng thành.'},
+ {type:'slider',text:'Nước tinh khiết sôi ở bao nhiêu °C tại áp suất 1 atm?',min:0,max:200,step:5,target:100,tolerance:5,unit:'°C',answers:[],duration:60,explanation:'Đáp án 100°C; câu thử này chấp nhận khoảng 95–105°C.'},
+ {type:'pin',text:'Chọn vị trí mặt trời trên hình.',image:'https://quizzo-topaz-mu.vercel.app/assets/pin-demo.svg',target:{x:0.775,y:0.2333333333,radius:0.075},answers:[],duration:60,explanation:'Mặt trời là hình tròn màu vàng ở góc trên bên phải.'},
+ {type:'poll',text:'Bạn thích tương tác nào nhất?',answers:['Sắp xếp','Ước lượng','Chọn điểm trên ảnh','Tất cả!'],duration:60},
+ {type:'word_cloud',text:'Một từ mô tả buổi chơi hôm nay?',answers:[],duration:60}
+]});

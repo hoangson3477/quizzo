@@ -1,10 +1,12 @@
 {
   "name": "quizzo",
-  "version": "4.0.0",
+  "version": "6.0.0",
   "private": true,
   "type": "module",
   "description": "Vietnamese multiplayer quiz with server-authoritative rooms",
-  "engines": { "node": ">=22.13.0" },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "dev": "node server/index.mjs",
     "start": "node server/index.mjs",
@@ -13,5 +15,13 @@
     "test:load": "node scripts/load-rooms.mjs",
     "test:supabase": "node scripts/check-supabase-live.mjs",
     "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@vercel/oidc": "4.0.9",
+    "ai": "7.0.179",
+    "fast-xml-parser": "5.12.1",
+    "fflate": "0.8.3",
+    "jose": "6.2.18",
+    "unpdf": "2.2.2"
   }
 }

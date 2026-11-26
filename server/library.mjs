@@ -1,4 +1,5 @@
 import { GameError, validateQuiz } from './rooms.mjs';
+import { normalizeQuestion } from './question-types.mjs';
 
 function text(value, max, label) {
   if (value === undefined) return '';
@@ -14,15 +15,7 @@ export function validateDocument(input) {
   const category = text(input.category, 40, 'Chủ đề') || 'Của bạn';
   if (!Array.isArray(input.questions) || input.questions.length > 30) throw new GameError('Bộ quiz có tối đa 30 câu hỏi.');
   const questions = input.questions.map((q, i) => {
-    if (!q || !Array.isArray(q.answers) || q.answers.length !== 4) throw new GameError(`Câu ${i + 1} cần bốn ô đáp án.`);
-    const duration = q.duration ?? 20, correct = q.correct ?? 0;
-    if (!Number.isInteger(duration) || duration < 5 || duration > 120 || !Number.isInteger(correct) || correct < 0 || correct > 3) throw new GameError(`Câu ${i + 1}: kiểm tra thời gian và đáp án đúng.`);
-    const image = text(q.image, 1200, 'Địa chỉ ảnh');
-    if (image) {
-      try { const url = new URL(image); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error(); }
-      catch { throw new GameError(`Câu ${i + 1}: địa chỉ ảnh không hợp lệ.`); }
-    }
-    return { text: text(q.text, 240, 'Câu hỏi'), answers: q.answers.map(a => text(a, 120, 'Đáp án')), duration, correct, image, explanation: text(q.explanation, 300, 'Giải thích') };
+    try { return normalizeQuestion(q,status==='ready'); } catch(error) { throw new GameError(`Câu ${i+1}: ${error.message}`); }
   });
   if (status === 'ready') {
     if (!input.title?.trim()) throw new GameError('Hãy đặt tên cho quiz trước khi đánh dấu sẵn sàng.');

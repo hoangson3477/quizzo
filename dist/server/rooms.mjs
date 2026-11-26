@@ -1,11 +1,8 @@
+import { typeOf, isGraded, normalizeText, normalizeQuestion, submission, isCorrect, answerLabel, publicQuestion } from './question-types.mjs';
 // The same game rules run locally and in the hosted Worker. Clients never submit scores.
-export class GameError extends Error {
-  constructor(message, status = 400, code = 'INVALID_REQUEST') {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
+import { GameError } from './errors.mjs';
+export { GameError } from './errors.mjs';
+import { isArcade, arcadeClock, arcadeView, arcadeAction, initializeArcadePlayer } from './arcade.mjs';
 
 const fail = (message, status = 400, code) => { throw new GameError(message, status, code); };
 const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -18,7 +15,10 @@ export function validateSettings(input = {}) {
   for (const key of ['shuffleQuestions', 'shuffleAnswers', 'speedBonus']) {
     if (input[key] !== undefined && typeof input[key] !== 'boolean') fail('Cài đặt phòng cần giá trị bật hoặc tắt.');
   }
-  return { shuffleQuestions: input.shuffleQuestions ?? false, shuffleAnswers: input.shuffleAnswers ?? false, speedBonus: input.speedBonus ?? true };
+  const mode=input.mode??'classic',gameDuration=input.gameDuration??180;
+  if(!['classic','treasure','fishing','race','cipher'].includes(mode))fail('Chế độ chơi không hợp lệ.');
+  if(!Number.isInteger(gameDuration)||gameDuration<30||gameDuration>900)fail('Thời lượng trò chơi từ 30 đến 900 giây.');
+  return { shuffleQuestions: input.shuffleQuestions ?? false, shuffleAnswers: input.shuffleAnswers ?? false, speedBonus: input.speedBonus ?? true,mode,gameDuration };
 }
 
 function shuffled(items) {
@@ -36,12 +36,15 @@ function shuffled(items) {
 function prepareQuiz(source, settings) {
   const quiz = structuredClone(source);
   if (settings.shuffleQuestions) quiz.questions = shuffled(quiz.questions);
-  if (settings.shuffleAnswers) {
-    quiz.questions = quiz.questions.map(question => {
-      const order = shuffled([0, 1, 2, 3]);
-      return { ...question, answers: order.map(i => question.answers[i]), correct: order.indexOf(question.correct) };
-    });
-  }
+  quiz.questions=quiz.questions.map(question=>{
+    const type=typeOf(question);
+    if(type==='puzzle'){
+      const order=shuffled(question.answers.map((_,i)=>i));return {...question,answers:order.map(i=>question.answers[i]),correctOrder:question.correctOrder.map(i=>order.indexOf(i))};
+    }
+    if(!settings.shuffleAnswers||!['single','multiple','poll'].includes(type))return question;
+    const order=shuffled(question.answers.map((_,i)=>i));
+    return {...question,answers:order.map(i=>question.answers[i]),...(type==='multiple'?{correctAnswers:question.correctAnswers.map(i=>order.indexOf(i)).sort((a,b)=>a-b)}:type==='poll'?{}:{correct:order.indexOf(question.correct)})};
+  });
   return quiz;
 }
 
@@ -55,21 +58,7 @@ export function validateQuiz(input) {
     id: clean(input.id, 80) || 'custom', title,
     emoji: clean(input.emoji, 12) || '✨',
     questions: input.questions.map((question, index) => {
-      const text = clean(question.text, 240);
-      const answers = Array.isArray(question.answers) ? question.answers.map(a => clean(a, 120)) : [];
-      const duration = Number(question.duration ?? 20);
-      if (!text || answers.length !== 4 || answers.some(a => !a) || !Number.isInteger(question.correct) || question.correct < 0 || question.correct > 3) {
-        fail(`Câu ${index + 1}: cần nội dung, bốn đáp án và một đáp án đúng.`);
-      }
-      if (!Number.isInteger(duration) || duration < 5 || duration > 120) fail(`Câu ${index + 1}: thời gian phải từ 5 đến 120 giây.`);
-      let image = clean(question.image, 1200);
-      if (image) {
-        try {
-          const url = new URL(image);
-          if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error();
-        } catch { fail(`Câu ${index + 1}: ảnh phải là địa chỉ http hoặc https hợp lệ.`); }
-      }
-      return { text, answers, correct: question.correct, duration, image, explanation: clean(question.explanation, 300) };
+      try { return normalizeQuestion(question); } catch(error) { fail(`Câu ${index+1}: ${error.message}`); }
     })
   };
 }
@@ -80,6 +69,7 @@ function advanceClock(room, now) {
     room.closeReason = 'Phòng đã hết thời gian hoạt động (4 giờ).';
     return true;
   }
+  if(isArcade(room))return arcadeClock(room,now);
   let changed = false;
   if (room.status === 'countdown' && now >= room.startsAt) {
     room.status = 'question';
@@ -99,7 +89,7 @@ function ranking(room, now) {
       return {
         ...player,
         score: player.score - (pending?.points || 0),
-        correct: player.correct - (pending && pending.choice === room.quiz.questions[room.questionIndex].correct ? 1 : 0)
+        correct: player.correct - (isCorrect(room.quiz.questions[room.questionIndex],pending) ? 1 : 0)
       };
     })
     .sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt || a.id.localeCompare(b.id))
@@ -114,6 +104,7 @@ function view(room, auth, now) {
   const isHost = auth === room.hostToken;
   const player = isHost ? null : Object.values(room.players).find(p => p.token === auth);
   if (!isHost && !player) fail('Phiên tham gia không còn hợp lệ. Hãy nhập lại mã phòng.', 401, 'INVALID_SESSION');
+  if(isArcade(room))return arcadeView(room,auth,now);
   const players = ranking(room, now);
   const current = room.quiz.questions[room.questionIndex];
   const revealed = ['reveal', 'leaderboard', 'finished'].includes(room.status);
@@ -121,29 +112,31 @@ function view(room, auth, now) {
   const ownAnswer = player ? answers[player.id] : null;
   const result = {
     pin: room.pin, role: isHost ? 'host' : 'player', status: room.status,
-    title: room.quiz.title, emoji: room.quiz.emoji, total: room.quiz.questions.length,
+    title: room.quiz.title, emoji: room.quiz.emoji, total: room.quiz.questions.length, scoredTotal:room.quiz.questions.filter(isGraded).length,
     questionIndex: room.questionIndex, startsAt: room.startsAt, deadline: room.deadline,
     serverNow: now, players, answeredCount: Object.keys(answers).length,
     playerCount: players.filter(p => !p.left).length,
     me: player ? players.find(p => p.id === player.id) : null,
     revision: room.version, closeReason: room.closeReason || '',
     settings: room.settings || validateSettings(),
-    question: null, myAnswer: ownAnswer ? { choice: ownAnswer.choice } : null
+    question: null, myAnswer: ownAnswer ? Object.fromEntries(Object.entries(ownAnswer).filter(([k])=>!['points','receivedAt'].includes(k))) : null
   };
   if (current && ['question', 'reveal', 'leaderboard', 'finished'].includes(room.status)) {
-    result.question = { text: current.text, answers: current.answers, image: current.image, duration: current.duration };
+    result.question=publicQuestion(current,revealed);
     if (revealed) {
-      result.question.correct = current.correct;
-      result.question.explanation = current.explanation;
-      result.distribution = [0, 1, 2, 3].map(choice => Object.values(answers).filter(a => a.choice === choice).length);
-      if (ownAnswer) result.myAnswer = { ...ownAnswer, correct: ownAnswer.choice === current.correct };
+      if(typeOf(current)==='word_cloud'){
+        const words=new Map();for(const a of Object.values(answers)){const k=normalizeText(a.textAnswer);const old=words.get(k);if(old)old.count++;else words.set(k,{text:a.textAnswer,count:1});}
+        result.activityResults={words:[...words.values()].sort((a,b)=>b.count-a.count||a.text.localeCompare(b.text,'vi'))};
+      }
+      result.distribution = current.answers.map((_,choice) => Object.values(answers).filter(a => a.choice === choice || a.choices?.includes(choice)).length);
+      if (ownAnswer) result.myAnswer = { ...ownAnswer, correct: isGraded(current)?isCorrect(current,ownAnswer):null };
     }
   }
   if (room.status === 'finished') {
     result.review = room.quiz.questions.map((question, i) => ({
-      text: question.text, correctAnswer: question.answers[question.correct], explanation: question.explanation,
+      text: question.text, correctAnswer: answerLabel(question), explanation: question.explanation,
       choice: player ? room.answers[i]?.[player.id]?.choice ?? null : null,
-      correct: player ? room.answers[i]?.[player.id]?.choice === question.correct : null
+      graded:isGraded(question), correct: player&&isGraded(question) ? isCorrect(question,room.answers[i]?.[player.id]) : null
     }));
     result.gameId = room.gameId;
     result.quizId = room.quiz.id;
@@ -158,15 +151,17 @@ export class RoomService {
     this.now = now;
   }
 
-  async create(input) {
+  async create(input,teacher={}) {
     const quiz = validateQuiz(input.quizId ? this.catalog.find(q => q.id === input.quizId) : input.quiz);
     const settings = validateSettings(input.settings);
     for (let attempt = 0; attempt < 20; attempt++) {
       const random = crypto.getRandomValues(new Uint32Array(1))[0];
       const pin = String(100000 + random % 900000);
+      if(settings.mode!=='classic'&&!quiz.questions.some(isGraded))fail('Chế độ này cần ít nhất một câu hỏi có chấm điểm.');
       const now = this.now();
       const room = {
         pin, quiz: prepareQuiz(quiz, settings), sourceQuiz: quiz, settings, hostToken: token(), version: 0, status: 'lobby', gameId: token(),
+        teacherOwner:teacher.owner||null,teacherClassId:teacher.classId||null,roster:teacher.roster||null,
         createdAt: now, expiresAt: now + TTL, questionIndex: -1,
         startsAt: null, deadline: null, players: {}, answers: {}
       };
@@ -192,15 +187,18 @@ export class RoomService {
     fail('Phòng đang bận cập nhật. Hãy thử lại.', 409, 'RETRY');
   }
 
-  async join(pin, name) {
+  async join(pin, name, studentCode) {
     name = clean(name, 22);
     if (!name) fail('Hãy nhập biệt danh của bạn.');
     const playerToken = token(), id = token();
     const result = await this.mutate(pin, (room, now) => {
+      let student=null;
+      if(room.roster){student=room.roster.find(s=>s.code===String(studentCode||'').trim().toUpperCase());if(!student)fail('Nhập mã học sinh do giáo viên cung cấp.',403);if(Object.values(room.players).some(p=>p.studentId===student.id))fail('Học sinh này đã tham gia. Hãy mở lại tab cũ.',409);name=student.name;}
       if (room.status !== 'lobby') fail('Phòng đã bắt đầu hoặc đã đóng. Hãy chờ một trận mới.', 409);
       if (Object.keys(room.players).length >= 50) fail('Phòng đã đủ 50 người chơi.', 409);
       if (Object.values(room.players).some(p => nameKey(p.name) === nameKey(name))) fail('Biệt danh này đã có người dùng. Chọn tên khác nhé.', 409, 'NAME_TAKEN');
-      room.players[id] = { id, token: playerToken, name, score: 0, correct: 0, joinedAt: now, lastSeen: now, left: false };
+      room.players[id] = { id, studentId:student?.id||null, token: playerToken, name, score: 0, correct: 0, joinedAt: now, lastSeen: now, left: false };
+      if(isArcade(room))initializeArcadePlayer(room,room.players[id]);
       return { changed: true };
     });
     return { session: { pin, token: playerToken, role: 'player' }, room: view(result.room, playerToken, result.now) };
@@ -229,7 +227,7 @@ export class RoomService {
         else {
           player.left = true; player.lastSeen = 0;
           // A departing player must not keep everyone else waiting for the timer.
-          if (room.status === 'question' && Object.values(room.players).every(p => p.left || room.answers[room.questionIndex]?.[p.id])) {
+          if (!isArcade(room) && room.status === 'question' && Object.values(room.players).every(p => p.left || room.answers[room.questionIndex]?.[p.id])) {
             room.status = 'reveal';
           }
         }
@@ -240,19 +238,20 @@ export class RoomService {
         if (player) { player.left = false; player.lastSeen = now; }
         return { changed: !!player };
       }
+      if(isArcade(room))return arcadeAction(room,player,isHost,input,now);
       if (input.action === 'answer') {
         if (!player || player.left) fail('Chỉ người chơi trong phòng mới được trả lời.', 403);
         // Include the question index to reject delayed requests from the previous question.
         if (room.status !== 'question' || input.questionIndex !== room.questionIndex || now >= room.deadline) {
           fail('Câu hỏi này đã kết thúc hoặc chưa bắt đầu.', 409, 'QUESTION_ENDED');
         }
-        if (!Number.isInteger(input.choice) || input.choice < 0 || input.choice > 3) fail('Đáp án không hợp lệ.');
+        const question = room.quiz.questions[room.questionIndex];
+        let answer;try { answer=submission(question,input); } catch(error) { fail(error.message); }
         const answers = room.answers[room.questionIndex] ||= {};
         if (answers[player.id]) return { changed: false }; // Retrying the same submission never scores twice.
-        const question = room.quiz.questions[room.questionIndex];
-        const correct = input.choice === question.correct;
+        const correct = isCorrect(question,answer);
         const points = correct ? (room.settings?.speedBonus === false ? 1000 : Math.round(500 + 500 * Math.max(0, room.deadline - now) / (question.duration * 1000))) : 0;
-        answers[player.id] = { choice: input.choice, points, receivedAt: now };
+        answers[player.id] = { ...answer, points, receivedAt: now };
         player.score += points;
         player.correct += correct ? 1 : 0;
         player.lastSeen = now;

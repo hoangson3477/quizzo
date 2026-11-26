@@ -1,6 +1,7 @@
 async function handleAction(button) {
   if(draftSaving && $('#editor-form'))return;
   const action = button.dataset.action, id = button.dataset.id;
+  if(action.startsWith('teacher-'))return teacherAction(action,button);
   switch (action) {
     case 'close': if ($('#editor-form')) { collectDraft(); backupDraft(); } closeModal(); break;
     case 'home': if (room || game?.selected === null) askExit(); else await leave(); break;
@@ -20,6 +21,14 @@ async function handleAction(button) {
     case 'random': detail(quizzes[Math.floor(Math.random() * quizzes.length)]?.id); break;
     case 'play': await startGame(id); break;
     case 'answer': answer(Number(id)); break;
+    case 'toggle-answer': toggleAnswerChoice(Number(id)); break;
+    case 'submit-answer': await submitTypedOrMultiple(); break;
+    case 'reorder-answer':reorderPuzzleAnswer(Number(id),Number(button.dataset.direction));break;
+    case 'move-puzzle-item':movePuzzleEditor(Number(id),Number(button.dataset.direction));break;
+    case 'select-mode':
+      if(!Object.hasOwn(hostingModes,id))break;$('#hosting-mode').value=id;
+      modalRoot.querySelectorAll('.mode-card').forEach(b=>{b.classList.toggle('active',b.dataset.id===id);b.setAttribute('aria-pressed',String(b.dataset.id===id));});break;
+    case 'arcade-reward':await liveAction('arcade-reward',{choice:Number(id),...(liveRoom.settings.mode==='cipher'?{targetId:$('#hack-target')?.value||''}:{})});break;
     case 'next':
       if (!game || game.selected === null) break;
       game.index++;
@@ -53,7 +62,12 @@ async function handleAction(button) {
     case 'add-question':
       collectDraft();
       if (draft.questions.length >= 30) return toast('Tối đa 30 câu hỏi cho mỗi bộ quiz.');
-      draft.questions.push(emptyQuestion()); draftIndex=draft.questions.length-1; backupDraft(); renderEditor(); break;
+      showQuestionTypePicker(); break;
+    case 'add-question-type':
+      collectDraft();if(draft.questions.length>=30||!Object.hasOwn(QuizzoQuestions.labels,id))break;
+      draft.questions.splice(++draftIndex,0,emptyQuestion(id));backupDraft();renderEditor();break;
+    case 'add-answer':case 'remove-answer':case 'add-accepted':case 'remove-accepted':editAnswerList(action,Number(id));break;
+    case 'preview-question':previewQuestion();break;
     case 'remove-question': collectDraft(); draft.questions.splice(Number(id), 1); backupDraft(); renderEditor(); break;
     case 'move-question': changeQuestion(Number(id), Number(button.dataset.direction)); break;
     case 'join': joinDialog(); break;
@@ -62,11 +76,11 @@ async function handleAction(button) {
       if (!/^\d{6}$/.test(pin)) return toast('Nhập mã PIN gồm 6 chữ số nhé.');
       joinDialog(pin); break;
     }
-    case 'host': hostSettings(id); break;
+    case 'host': await hostSettings(id); break;
     case 'create-room': await host(id); break;
     case 'fullscreen': await togglePresentation(); break;
     case 'live-sound': await toggleLiveSound(); break;
-    case 'live-answer': if (!liveRoom?.myAnswer && !connectionLost) await liveAction('answer', { choice: Number(id) }); break;
+    case 'live-answer': if (!liveRoom?.myAnswer && !connectionLost && Number(id)<liveRoom.question.answers.length) await liveAction('answer', { choice: Number(id) }); break;
     case 'live-control': await liveAction(id); break;
     case 'kick': await liveAction('kick', { playerId: id }); break;
     case 'copy-link': await copyRoomLink(); break;
@@ -88,7 +102,7 @@ async function handleAction(button) {
     case 'about':
       modal(`${modalHead('Một chút tò mò. Vô vàn niềm vui.')}
         <p>Quizzo là trải nghiệm quiz tiếng Việt lấy cảm hứng từ việc học qua trò chơi, có chơi solo và phòng nhiều người do máy chủ điều khiển.</p>
-        <p>Năm bộ quiz có sẵn là nội dung mẫu. Tên tác giả là minh họa; lịch sử của bạn và điểm trong phòng là dữ liệu chơi thực tế.</p>
+        <p>Các bộ quiz có sẵn là nội dung mẫu. Tên tác giả là minh họa; lịch sử của bạn và điểm trong phòng là dữ liệu chơi thực tế.</p>
         <p>Đây là sản phẩm độc lập, không liên kết với Kahoot.</p>`); break;
   }
 }
@@ -102,22 +116,32 @@ document.addEventListener('click', async event => {
 });
 
 document.addEventListener('input', event => {
+  if(event.target.id==='typed-answer')answerDraft.text=event.target.value;
+  if(['range-answer','numeric-answer'].includes(event.target.id)){answerDraft.value=Number(event.target.value);const other=$('#'+(event.target.id==='range-answer'?'numeric-answer':'range-answer'));if(other)other.value=event.target.value;}
+  if(['pin-answer-x','pin-answer-y'].includes(event.target.id)){
+    answerDraft[event.target.id.endsWith('x')?'x':'y']=Math.max(0,Math.min(100,Number(event.target.value)))/100;answerDraft.pinSet=true;
+    const controls=$('#answer-controls'),surface=controls.querySelector('.pin-surface');let marker=surface.querySelector('.pin-marker');
+    if(!marker){marker=document.createElement('span');marker.className='pin-marker';marker.textContent='📍';surface.append(marker);}
+    marker.style.left=answerDraft.x*100+'%';marker.style.top=answerDraft.y*100+'%';controls.querySelector('[data-action="submit-answer"]').disabled=false;
+  }
+  if(event.target.id==='hack-target')arcadeTarget=event.target.value;
   if (event.target.id === 'search-input') { search = event.target.value; if(page==='library' && $('#library-grid'))$('#library-grid').innerHTML=libraryCards(); else renderCards(); }
   if(event.target.closest('#editor-form')) {
     collectDraft(); backupDraft();
     if(['question-text','question-duration'].includes(event.target.id)) {
       const outline=modalRoot.querySelector('.outline-item.active>div');
-      if(outline)outline.innerHTML=`${esc(draft.questions[draftIndex].text || 'Câu hỏi chưa có nội dung')}<small>${esc(draft.questions[draftIndex].duration)} giây</small>`;
+      if(outline)outline.innerHTML=`${esc(draft.questions[draftIndex].text || 'Câu hỏi chưa có nội dung')}<small>${esc(QuizzoQuestions.labels[QuizzoQuestions.typeOf(draft.questions[draftIndex])])} · ${esc(draft.questions[draftIndex].duration)} giây</small>`;
     }
   }
   if (['home-pin', 'join-pin'].includes(event.target.id)) event.target.value = event.target.value.replace(/\D/g, '');
 });
 
 document.addEventListener('submit', async event => {
-  if (!['editor-form', 'join-form', 'pin-form','auth-form','migration-form','legacy-account-form'].includes(event.target.id)) return;
+  if (!['editor-form', 'join-form', 'pin-form','auth-form','migration-form','legacy-account-form','typed-answer-form'].includes(event.target.id)) return;
   event.preventDefault();
   try {
-    if (event.target.id === 'editor-form') await saveQuiz();
+    if (event.target.id === 'typed-answer-form') await submitTypedOrMultiple();
+    else if (event.target.id === 'editor-form') await saveQuiz();
     else if (event.target.id === 'auth-form') await submitAuth();
     else if (event.target.id === 'migration-form') await migrateSelected();
     else if (event.target.id === 'legacy-account-form') await transferLegacyAccount();
@@ -139,8 +163,11 @@ document.addEventListener('keydown', event => {
   }
   if (event.target.matches('input,textarea,select')) return;
   if(event.target.matches('.profile') && ['Enter',' '].includes(event.key)){event.preventDefault();accountPanel();return;}
-  if (/^[1-4]$/.test(event.key)) {
-    if (room && liveRoom?.status === 'question' && room.role === 'player' && !liveRoom.myAnswer && !connectionLost) {
+  if (/^[1-6]$/.test(event.key)) {
+    const question=room?liveRoom?.question:game?.quiz.questions[game.index],index=Number(event.key)-1;
+    if(!question||!['single','true_false','multiple','poll'].includes(QuizzoQuestions.typeOf(question))||index>=question.answers.length)return;
+    if(QuizzoQuestions.typeOf(question)==='multiple'){toggleAnswerChoice(index);return;}
+    if (room && (liveRoom?.status === 'question'||(activeArcade()&&liveRoom.status==='arcade'&&liveRoom.arcade.phase==='question')) && room.role === 'player' && !liveRoom.myAnswer && !connectionLost) {
       liveAction('answer', { choice: Number(event.key) - 1 }).catch(error => toast(error.message));
     } else if (game && game.selected === null) answer(Number(event.key) - 1);
   }
@@ -158,6 +185,8 @@ async function initialize() {
     await refreshLibrary();
     if (await restoreRoom()) return;
     render();
+    const homework=new URL(location.href).searchParams.get('homework');
+    if(homework){await openHomework(homework);return;}
     const pin = new URL(location.href).searchParams.get('pin');
     if (/^\d{6}$/.test(pin || '')) joinDialog(pin);
   } catch (error) {
@@ -166,6 +195,20 @@ async function initialize() {
 }
 
 initialize();
+
+document.addEventListener('change',event=>{
+  if(event.target.id==='question-type')switchQuestionType(event.target.value);
+  if(event.target.id==='question-image'&&draft?.questions[draftIndex].type==='pin'){collectDraft();backupDraft();renderEditor();}
+});
+
+document.addEventListener('click',event=>{
+  const surface=event.target.closest('[data-pin-surface],[data-pin-editor]');if(!surface)return;
+  const bounds=surface.getBoundingClientRect();if(!bounds.width||!bounds.height)return;
+  const point={x:Math.max(0,Math.min(1,(event.clientX-bounds.left)/bounds.width)),y:Math.max(0,Math.min(1,(event.clientY-bounds.top)/bounds.height))};
+  if(surface.hasAttribute('data-pin-editor')){collectDraft();draft.questions[draftIndex].target={...draft.questions[draftIndex].target,...point};backupDraft();renderEditor();return;}
+  if(surface.closest('.is-locked'))return;
+  Object.assign(answerDraft,point,{pinSet:true});const q=room?liveRoom.question:game.quiz.questions[game.index];$('#answer-controls').outerHTML=questionControls(q,{live:!!room});
+});
 
 document.addEventListener('change',async event=>{
   if(event.target.id==='library-sort'){librarySort=event.target.value;$('#library-grid').innerHTML=libraryCards();}
