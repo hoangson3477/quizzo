@@ -16,16 +16,12 @@ const documentErrors = {
   embedding_quota_exhausted: 'Dịch vụ tạo embedding đã hết hạn mức.'
 };
 
-function documentsPage() {
-  if (!currentUser) return '<section class="teacher-card"><p>Đăng nhập để mở tài liệu riêng.</p><button class="btn" data-action="login">Đăng nhập</button></section>';
-  if (authProvider !== 'supabase') return '<section class="teacher-card"><p>Kho tài liệu cần kết nối Supabase.</p></section>';
-  const state = documentState?.owner === currentUser.id ? documentState : null;
-  if (!state || state.loading) return '<p role="status">Đang tải tài liệu…</p>';
-  const canEdit = state.notebooks.find(book => book.id === state.selected)?.role === 'owner';
-  const sources = state.sources.map(source => `
-    <article class="teacher-card">
+function documentSourceCards(sources,canEdit){
+  return sources.map(source => `
+    <article class="teacher-card document-source">
       <h3>${esc(source.name)}</h3>
-      <p>${esc(documentStatuses[source.status] || source.status)}${source.metadata?.chunkCount ? ' · ' + esc(source.metadata.chunkCount) + ' đoạn' : ''}</p>
+      <p class="document-status">${esc(documentStatuses[source.status] || source.status)}${source.metadata?.chunkCount ? ' · ' + esc(source.metadata.chunkCount) + ' đoạn' : ''}</p>
+      ${source.status==='pending'&&Date.now()-Date.parse(source.createdAt)>120000?'<p>Tệp đã tải xong và đang đợi máy chủ nhận xử lý. Bạn có thể quay lại sau.</p>':''}
       <small>${esc(source.mime || '')} · ${esc(documentDate(source.createdAt))}</small>
       ${source.metadata?.embeddingModel ? '<details><summary>Thông tin xử lý</summary><p>' +
         esc(source.metadata.embeddingModel) + ' · ' + esc(source.metadata.embeddingDimensions) + ' chiều</p></details>' : ''}
@@ -38,7 +34,16 @@ function documentsPage() {
         ${canEdit ? documentButton('delete', source.id, 'Xóa') : ''}
       </div>
     </article>`).join('');
-  return `<section class="teacher-card">
+}
+
+function documentsPage() {
+  if (!currentUser) return '<section class="teacher-card"><p>Đăng nhập để mở tài liệu riêng.</p><button class="btn" data-action="login">Đăng nhập</button></section>';
+  if (authProvider !== 'supabase') return '<section class="teacher-card"><p>Kho tài liệu cần kết nối Supabase.</p></section>';
+  const state = documentState?.owner === currentUser.id ? documentState : null;
+  if (!state || state.loading) return '<p role="status">Đang tải tài liệu…</p>';
+  const canEdit = state.notebooks.find(book => book.id === state.selected)?.role === 'owner';
+  const sources = documentSourceCards(state.sources,canEdit);
+  return `<section class="teacher-card document-controls">
     <form id="document-notebook-form">
       <label for="document-notebook-name">Tên sổ tài liệu riêng</label>
       <input class="field" id="document-notebook-name" maxlength="80" required>
@@ -57,7 +62,7 @@ function documentsPage() {
     ${documentButton('refresh', '', 'Làm mới trạng thái')}
   </section>
   ${notebookPanel(state)}
-  ${state.selected ? '<h2>Nguồn tài liệu</h2>' + (sources ? '<div class="teacher-grid">' + sources + '</div>' :
+  ${state.selected ? '<h2>Nguồn tài liệu</h2>' + (sources ? '<div id="document-sources" class="teacher-grid" aria-live="polite">' + sources + '</div>' :
     '<p>Chưa có nguồn trong sổ này.</p>') : ''}
   ${learningPanel(state)}
   ${notebookChatPanel(state)}`;
@@ -84,6 +89,36 @@ function documentButton(action, id, label) {
   return `<button type="button" class="btn secondary" data-action="document-${action}" data-id="${esc(id)}">${label}</button>`;
 }
 
+let documentPollTimer;
+function watchDocumentQueue(state) {
+  clearTimeout(documentPollTimer);
+  const active=()=>page==='documents' && state===documentState && currentUser?.id===state.owner;
+  if(!active() || !state.sources.some(s=>['pending','processing'].includes(s.status)))return;
+  documentPollTimer=setTimeout(async()=>{
+    if(!active())return;
+    try{
+      const {sources}=await accountApi('/api/documents/sources?notebook='+encodeURIComponent(state.selected));
+      if(!active())return;
+      const changed=sources.some(s=>state.sources.find(old=>old.id===s.id)?.status!==s.status);
+      state.sources=sources;
+      const container=$('#document-sources');
+      if(container){
+        const canEdit=state.notebooks.find(n=>n.id===state.selected)?.role==='owner';
+        const html=documentSourceCards(sources,canEdit);
+        if(container.innerHTML!==html)container.innerHTML=html;
+      }
+      if(changed && sources.some(s=>s.status==='ready')){
+        const notice=$('#document-notice');
+        if(notice)notice.innerHTML='Có tài liệu sẵn sàng. '+documentButton('refresh','','Cập nhật danh sách để sử dụng');
+      }
+    }catch(error){
+      if(!active())return;
+      const notice=$('#document-notice');if(notice)notice.textContent=error.message;
+      if([401,403,404].includes(error.status))return;
+    }
+    watchDocumentQueue(state);
+  },8000);
+}
 async function loadDocuments(selected) {
   const owner = currentUser?.id;
   if (!owner || authProvider !== 'supabase') return;
@@ -105,7 +140,7 @@ async function loadDocuments(selected) {
     const recoverable = ![401,403,404,409].includes(error.status);
     documentState = { ...((recoverable && previous) || { owner, notebooks: [], sources: [] }), error: error.message };
   }
-  if (page === 'documents') render();
+  if (page === 'documents') {render();watchDocumentQueue(documentState);}
 }
 
 async function handleDocumentAction(action, id) {

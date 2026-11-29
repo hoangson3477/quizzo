@@ -3906,3 +3906,14 @@ body:has(.game-shell) #scroll-progress { display: none; }
   .library-search-row .search { flex: 1 1 100%; min-width: 0; }
   .library-search-row .field { width: auto; max-width: 100%; }
 }
+
+/* Document upload and processing status */
+.document-controls form{display:grid;gap:.7rem;margin-block:.75rem 1.4rem;min-width:0}
+.document-controls input.field,.document-controls select.field{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.document-controls form button{justify-self:start}
+.document-controls input[type=file]::file-selector-button{border:1px solid #c9d4f2;background:#eef3ff;color:#203a78;padding:.45rem .7rem;border-radius:.45rem;margin-right:.6rem}
+.document-source{min-width:0;overflow-wrap:anywhere}
+.document-source .document-status{font-weight:650;color:#264795}
+.document-source .modal-actions{flex-wrap:wrap;justify-content:flex-start}
+#document-sources{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
+@media(max-width:540px){.document-controls,.document-source{padding:1rem}.document-controls .btn,.document-source .btn{min-height:44px}}

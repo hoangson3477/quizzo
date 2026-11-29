@@ -22,8 +22,9 @@ if (env.QUIZZO_DOCUMENT_EMBEDDINGS !== 'enabled' || !env.GEMINI_API_KEY?.trim() 
     do {
       try {
         if (Date.now() >= nextCleanup) {
-          await worker.cleanup();
           nextCleanup = Date.now() + 60_000;
+          try { await worker.cleanup(); }
+          catch { console.error('Chưa dọn được tệp cũ. Worker tiếp tục nhận tài liệu đang chờ.'); }
         }
         if (!await worker.processNext() && !runOnce && !stopping) await delay(3_000);
       } catch {
