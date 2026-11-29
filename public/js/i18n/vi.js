@@ -1,5 +1,5 @@
 const quizzoVi = Object.freeze({
-  myQuizzes: 'Bộ câu hỏi của tôi',
+  myQuizzes: 'Bộ quizz của tôi',
   libraryFilters: Object.freeze({ all: 'Tất cả', ready: 'Sẵn sàng', draft: 'Bản nháp', trash: 'Thùng rác' }),
   connected: 'Đã kết nối máy chủ',
   reconnecting: 'Đang kết nối lại…',
