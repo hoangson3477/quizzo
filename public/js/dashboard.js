@@ -24,7 +24,7 @@ function sidebar() {
         <input type="radio" name="uv-sidebar-nav" id="uv-nav-discover" class="uv-tab" value="discover" ${page === 'discover' ? 'checked' : ''} data-action="nav" data-id="discover" />
         <label class="uv-tab-label" for="uv-nav-discover">${icon('compass')}Kho quiz</label>
         <input type="radio" name="uv-sidebar-nav" id="uv-nav-library" class="uv-tab" value="library" ${page === 'library' ? 'checked' : ''} data-action="nav" data-id="library" />
-        <label class="uv-tab-label" for="uv-nav-library">${icon('book')}Bộ bài của tôi${count ? `<span class="count">${count}</span>` : ''}</label>
+        <label class="uv-tab-label" for="uv-nav-library">${icon('book')}<span class="library-nav-name">${quizzoVi.myQuizzes}</span>${count ? `<span class="count">${count}</span>` : ''}</label>
         <input type="radio" name="uv-sidebar-nav" id="uv-nav-reports" class="uv-tab" value="reports" ${page === 'reports' ? 'checked' : ''} data-action="nav" data-id="reports" />
         <label class="uv-tab-label" for="uv-nav-reports">${icon('chart')}Sổ điểm</label>
         <input type="radio" name="uv-sidebar-nav" id="uv-nav-teacher" class="uv-tab" value="teacher-open" ${page === 'teacher' ? 'checked' : ''} data-action="teacher-open" />
@@ -87,7 +87,7 @@ function render() {
   clearInterval(timer);
   rememberUvIndicators(); // the tab indicators are rebuilt below; remember where they are so they can slide
   const library = page === 'library', reports = page === 'reports';
-  const title = page==='teacher'?'Bàn giáo viên':library ? 'Bộ bài của tôi' : reports ? 'Sổ điểm' : page === 'discover' ? 'Kho quiz' : 'Sảnh chơi';
+  const title = page==='teacher'?'Bàn giáo viên':library ? quizzoVi.myQuizzes : reports ? 'Sổ điểm' : page === 'discover' ? 'Kho quiz' : 'Sảnh chơi';
   const sidebarRoot = $('#sidebar-root');
   if (sidebarRoot) sidebarRoot.innerHTML = sidebar();
   app.innerHTML = `<div class="app-shell"><main class="main">
@@ -95,7 +95,7 @@ function render() {
       <div class="mobile-brand">${brand()}</div><div class="top-actions"><button class="btn secondary" data-action="join">${icon('users')}Tham gia trò chơi</button><button class="btn" data-action="create">${icon('plus')}Tạo quiz</button><button class="icon-btn" data-action="notifications" aria-label="Thông báo">${icon('bell')}<i class="notification-dot"></i></button></div>
     </header>
     <div class="content"><div class="welcome"><div>
-      <h1>${page==='teacher' ? 'Không gian giáo viên' : library ? 'Bộ bài của bạn' : reports ? 'Sổ điểm của bạn' : 'Bàn chơi đã sẵn sàng'}</h1>
+      <h1>${page==='teacher' ? 'Không gian giáo viên' : library ? quizzoVi.myQuizzes : reports ? 'Sổ điểm của bạn' : 'Bàn chơi đã sẵn sàng'}</h1>
       <p>${page==='teacher' ? 'Quản lý lớp, giao bài và theo dõi tiến bộ của học sinh.' : library ? 'Những bộ quiz bạn đã tạo và lưu.' : reports ? 'Nhìn lại hành trình khám phá kiến thức của bạn.' : 'Một chút tò mò, một chút thử thách, thật nhiều niềm vui.'}</p></div>
       <span class="date">${icon('calendar')}${new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'long' }).format(new Date())}</span></div>
       ${page==='teacher'?teacherPage():reports ? renderReports() : library ? libraryPage() : `

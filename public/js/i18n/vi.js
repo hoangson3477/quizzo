@@ -1,0 +1,20 @@
+const quizzoVi = Object.freeze({
+  myQuizzes: 'Bộ câu hỏi của tôi',
+  libraryFilters: Object.freeze({ all: 'Tất cả', ready: 'Sẵn sàng', draft: 'Bản nháp', trash: 'Thùng rác' }),
+  connected: 'Đã kết nối máy chủ',
+  reconnecting: 'Đang kết nối lại…',
+  hostScreen: 'Màn hình người dẫn',
+  invitePlayers: 'Mời đồng đội vào cuộc!',
+  scanToJoin: 'Quét mã để tham gia',
+  scanHelp: 'Dùng camera điện thoại để quét mã QR.',
+  shareLink: 'Đường dẫn tham gia',
+  copyLink: 'Sao chép',
+  startGame: 'Bắt đầu',
+  correct: 'Chính xác!',
+  incorrect: 'Chưa đúng',
+  timedOut: 'Hết giờ',
+  answerResult: 'Kết quả câu hỏi',
+  rewardResult: 'Kết quả phần thưởng',
+  cipherResult: 'Kết quả mở khóa',
+  nextQuestion: 'Câu tiếp theo'
+});
