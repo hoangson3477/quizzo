@@ -81,7 +81,7 @@ async function pollLive(generation) {
     }
     connectionLost = true;
     const status = $('#connection-status');
-    if (status) { status.textContent = '● Đang kết nối lại…'; status.classList.add('offline'); }
+    if (status) { status.textContent = quizzoVi.reconnecting; status.classList.add('offline'); }
     document.querySelectorAll('[data-action="live-answer"]').forEach(button => { button.disabled = true; });
     renderLive(true);
   }
@@ -167,7 +167,7 @@ function liveHeader() {
     <button class="sound-btn" id="live-sound-button" data-action="live-sound" aria-pressed="${sound}">${sound ? 'Âm thanh bật' : 'Âm thanh tắt'}</button>
     ${room.role === 'host' ? `<button class="sound-btn" id="fullscreen-button" data-action="fullscreen" aria-pressed="${!!document.fullscreenElement}">${document.fullscreenElement ? 'Thu nhỏ' : 'Toàn màn hình'}</button>` : ''}
     <button class="btn secondary" data-action="exit">${icon('close')}${room.role === 'host' ? 'Đóng phòng' : 'Rời phòng'}</button></div></header>
-    <div class="connection-strip"><span id="connection-status" class="${connectionLost ? 'offline' : ''}">${connectionLost ? '● Đang kết nối lại…' : '● Đã kết nối máy chủ'}</span><span>${room.role === 'host' ? 'Màn hình người dẫn' : esc(liveRoom.me?.name || '')}</span></div>`;
+    <div class="connection-strip"><span id="connection-status" class="connection-status${connectionLost ? ' offline' : ''}">${connectionLost ? quizzoVi.reconnecting : quizzoVi.connected}</span><span class="connection-role">${room.role === 'host' ? quizzoVi.hostScreen : esc(liveRoom.me?.name || '')}</span></div>`;
 }
 
 function leaderboard(final = false) {
@@ -203,16 +203,15 @@ function renderLive(force = false) {
   if (activeArcade()&&['arcade','finished'].includes(snapshot.status)) {body=renderArcadeBody();
   } else if (snapshot.status === 'lobby') {
     const share = roomShareUrl();
-    body = `<main class="live-lobby"><div class="eyebrow">Cùng nhau chơi. Cùng nhau khám phá.</div>
-      <h1>${host ? 'Mời đồng đội vào cuộc!' : 'Bạn đã sẵn sàng!'}</h1><p>${esc(snapshot.title)} · ${snapshot.total} câu hỏi</p>
-      <div class="room-pin">${room.pin}</div>
-      ${host ? `<div class="join-station"><div class="qr-panel">${roomQr(share)}<strong>Quét là vào cuộc</strong><small>Mở camera điện thoại để quét QR</small></div><div class="share-box"><label for="share-url">Hoặc mở đường dẫn và nhập mã PIN</label><div><input id="share-url" readonly value="${esc(share)}"><button class="btn secondary" data-action="copy-link">Sao chép</button></div>
-      ${networkAddresses.length ? '<small>Điện thoại và máy tính cần cùng Wi-Fi khi chạy local. Chọn địa chỉ mạng đang sử dụng; QR sẽ đổi cùng đường dẫn:</small><div class="network-links">' + networkAddresses.map(address => `<button class="text-link" data-action="select-address" data-id="${esc(address)}">${esc(address)}</button>`).join('') + '</div>' : '<small>Người chơi cần có quyền truy cập trang web này.</small>'}</div></div>` : '<p class="waiting-note">Người dẫn trò sẽ bắt đầu khi tất cả đã có mặt.</p>'}
-      <p class="room-rules">${esc(roomRuleSummary(snapshot.settings))}</p>
-      <h3>${snapshot.players.length}/50 người chơi <span class="online-count">· ${snapshot.players.filter(player => player.online).length} đang kết nối</span></h3>
+    body = `<main class="live-lobby${host ? ' host-lobby' : ''}"><div class="lobby-invite"><div class="lobby-info"><div class="eyebrow">Phòng chờ</div>
+      <h1>${host ? quizzoVi.invitePlayers : 'Bạn đã sẵn sàng!'}</h1><p>${esc(snapshot.title)} · ${snapshot.total} câu hỏi</p>
+      <div class="room-pin">${room.pin}</div><p class="room-rules">${esc(roomRuleSummary(snapshot.settings))}</p></div>
+      ${host ? `<div class="join-station"><div class="qr-panel">${roomQr(share)}<strong>${quizzoVi.scanToJoin}</strong><small>${quizzoVi.scanHelp}</small></div><div class="share-box"><label for="share-url">${quizzoVi.shareLink}</label><div class="share-link-row"><input id="share-url" readonly value="${esc(share)}"><button class="btn secondary" data-action="copy-link">${quizzoVi.copyLink}</button></div>
+      ${networkAddresses.length ? '<small>Điện thoại và máy tính cần cùng Wi-Fi khi chạy local. Chọn địa chỉ mạng đang sử dụng; QR sẽ đổi cùng đường dẫn:</small><div class="network-links">' + networkAddresses.map(address => `<button class="text-link" data-action="select-address" data-id="${esc(address)}">${esc(address)}</button>`).join('') + '</div>' : '<small>Người chơi cần có quyền truy cập trang web này.</small>'}</div></div>` : '<p class="waiting-note">Người dẫn trò sẽ bắt đầu khi tất cả đã có mặt.</p>'}</div>
+      <section class="lobby-roster"><h3>${snapshot.players.length}/50 người chơi <span class="online-count">· ${snapshot.players.filter(player => player.online).length} đang kết nối</span></h3>
       <div class="players">${snapshot.players.map(player => `<div class="player ${!player.online ? 'player-offline' : ''}"><span>${esc(player.name)}</span><i class="presence ${player.online ? 'online' : ''}"></i>
-        ${host ? `<button class="remove-player" data-action="kick" data-id="${player.id}" aria-label="Bỏ người chơi ${esc(player.name)}">×</button>` : ''}</div>`).join('') || '<p class="waiting-note">Chưa có người chơi. Mở đường dẫn trên điện thoại để tham gia.</p>'}</div>
-      ${host ? liveControl('start', 'Bắt đầu cuộc vui') : '<div class="waiting-dots">● ● ●</div>'}
+        ${host ? `<button class="remove-player" data-action="kick" data-id="${player.id}" aria-label="Bỏ người chơi ${esc(player.name)}">×</button>` : ''}</div>`).join('') || '<p class="waiting-note">Chưa có người chơi. Mở đường dẫn trên điện thoại để tham gia.</p>'}</div></section>
+      ${host ? `<div class="lobby-start">${liveControl('start', quizzoVi.startGame)}</div>` : '<div class="waiting-dots">● ● ●</div>'}
     </main>`;
   } else if (snapshot.status === 'countdown') {
     body = `<main class="countdown-screen"><div class="eyebrow">Câu ${activeArcade()?hostingModes[snapshot.settings.mode].name:snapshot.questionIndex + 1+' / '+snapshot.total}</div>
@@ -230,7 +229,7 @@ function renderLive(force = false) {
       ${questionControls(question,{live:true,disabled:host||revealed||selected!==null||connectionLost,revealed,answer:typeof selected==='number'?{choice:selected}:selected,distribution:snapshot.distribution})}
       <div class="feedback" aria-live="polite">${revealed ? `
         ${activityResults(question,snapshot.activityResults)}
-        <h3>${!QuizzoQuestions.isGraded(question)?'Đã ghi nhận hoạt động · Không chấm điểm':host ? 'Đáp án đã được công bố' : snapshot.myAnswer ? snapshot.myAnswer.correct ? 'Chính xác! +' + snapshot.myAnswer.points + ' điểm' : 'Thêm một điều mới được học!' : 'Bạn chưa gửi đáp án cho câu này'}</h3>
+        <h3>${!QuizzoQuestions.isGraded(question)?'Đã ghi nhận hoạt động · Không chấm điểm':host ? 'Đáp án đã được công bố' : snapshot.myAnswer ? snapshot.myAnswer.correct ? quizzoVi.correct + ' +' + snapshot.myAnswer.points + ' điểm' : quizzoVi.incorrect : 'Bạn chưa gửi đáp án cho câu này'}</h3>
         <p>${esc(question.explanation || 'Đáp án đúng: ' + (question.correctLabel||QuizzoQuestions.answerLabel(question)))}</p>
         ${host ? liveControl('next', 'Xem bảng xếp hạng') : '<p>Chờ người dẫn trò chuyển bước tiếp theo…</p>'}
       ` : host ? `<p>Người chơi trả lời trên điện thoại. ${esc(roomRuleSummary(snapshot.settings))}.</p>${liveControl('reveal', 'Kết thúc câu hỏi')}` : selected !== null ? `<h3>${pendingChoice !== null && !snapshot.myAnswer ? 'Đang gửi đáp án…' : 'Máy chủ đã nhận đáp án'}</h3><p>Chờ mọi người trả lời hoặc đồng hồ kết thúc.</p>` : `<p>${questionInstruction(question)} · ${esc(roomRuleSummary(snapshot.settings))}.</p>`}</div>

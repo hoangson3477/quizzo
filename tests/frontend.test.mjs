@@ -12,7 +12,7 @@ function frontend() {
   }
   const node = () => ({ innerHTML: '', textContent: '', value: '', style: {}, classList: { add() {}, remove() {}, toggle() {} }, focus() {}, append() {}, setAttribute() {}, querySelector() { return node(); }, querySelectorAll() { return []; } });
   const context = {
-    console, crypto, URL, location: new URL('http://localhost:4173/'), window: {}, Date: TestDate, Math, JSON, Number, String, Array, Set, Intl,
+    console, crypto, URL, location: new URL('http://localhost:4173/'), window: { addEventListener() {} }, Date: TestDate, Math, JSON, Number, String, Array, Set, Intl,
     document: { querySelector(selector) { if (!nodes.has(selector)) nodes.set(selector, node()); return nodes.get(selector); }, querySelectorAll() { return []; }, addEventListener() {}, createElement: node, body: node() },
     localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) },
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
@@ -20,7 +20,7 @@ function frontend() {
   };
   vm.createContext(context);
   vm.runInContext(readFileSync(new URL('../public/vendor/qrcode.js', import.meta.url), 'utf8'), context);
-  for (const name of ['utils', 'state', 'question-types', 'advanced-questions', 'question-ui', 'arcade-ui', 'library', 'dashboard', 'solo', 'editor', 'presentation', 'rooms', 'teacher']) vm.runInContext(readFileSync(new URL(`../public/js/${name}.js`, import.meta.url), 'utf8'), context);
+  for (const name of ['utils', 'i18n/vi', 'state', 'question-types', 'advanced-questions', 'question-ui', 'arcade-ui', 'library', 'dashboard', 'solo', 'editor', 'presentation', 'rooms', 'teacher']) vm.runInContext(readFileSync(new URL(`../public/js/${name}.js`, import.meta.url), 'utf8'), context);
   const run = source => vm.runInContext(source, context);
   run(`custom = [{id:'local',title:'Quiz local',emoji:'🧪',questions:[{text:'2+2?',answers:['4','5','6','7'],correct:0,duration:5}]}]`);
   return { nodes, storage, run, tick: milliseconds => { now += milliseconds; } };
@@ -46,6 +46,15 @@ test('arcade renderer keeps per-player question state, hides reward contents and
  const {run,nodes}=frontend();
  run(`room={pin:'123456',role:'player'};liveRoom={settings:{mode:'cipher',gameDuration:180},status:'arcade',pin:'123456',startsAt:100,deadline:Date.now()+10000,serverNow:Date.now(),title:'Game',emoji:'💻',questionIndex:1,total:1,question:{type:'single',text:'A?',answers:['A','B'],duration:20},myAnswer:null,players:[{id:'me',name:'QA',score:20,correct:1,rank:1,attempts:1,streak:1,online:true}],me:{id:'me',name:'QA',score:20,correct:1,rank:1,attempts:1,streak:1,online:true},arcade:{phase:'reward',round:1,turnNonce:'abc',feedback:{correct:true,text:'Ready'},rewardChoices:['ORBIT','NOVA','PIXEL']}};renderLive(true)`);
  const html=nodes.get('#app').innerHTML;assert.match(html,/ORBIT/);assert.match(html,/Kho mã ảo/);assert.ok(!html.includes('winning'));assert.match(html,/20/);
+ run("liveRoom.arcade.phase='feedback';liveRoom.arcade.feedback={correct:true,text:'Mã chưa đúng.'};renderLive(true)");
+ const reward = nodes.get('#app').innerHTML;
+ assert.match(reward, /Kết quả câu hỏi<\/p><h2>Chính xác!/);
+ assert.match(reward, /Kết quả mở khóa<\/h3><p>Mã chưa đúng\./);
+ assert.match(reward, /class="arcade-next"/);
+ run("liveRoom.arcade.feedback={correct:false,text:'Đáp án sai'};renderLive(true)");
+ const wrong = nodes.get('#app').innerHTML;
+ assert.match(wrong, /<h2>Chưa đúng<\/h2>/);
+ assert.doesNotMatch(wrong, /Kết quả mở khóa|Chính xác!/);
  run("liveRoom.status='finished';liveRoom.gameId='arcade-qa';liveRoom.quizId='local';renderLive(true);renderLive(true)");assert.equal(run('history.length'),1);assert.equal(run('history[0].mode'),'arcade');
 });
 

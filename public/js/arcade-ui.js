@@ -19,11 +19,18 @@ function renderArcadeBody(){
     body=`<div class="arcade-question"><div class="game-meta"><span>Lượt ${a.round}</span><span id="arcade-question-time"></span></div><h2 class="game-question">${esc(q.text)}</h2>${q.image&&q.type!=='pin'?`<img class="question-image" src="${esc(q.image)}" referrerpolicy="no-referrer" alt="Ảnh câu hỏi">`:''}<span class="question-kind">${QuizzoQuestions.labels[q.type]}</span>${questionControls(q,{live:true,disabled:submitted||connectionLost,answer:typeof pendingChoice==='number'?{choice:pendingChoice}:pendingChoice})}${submitted?'<p role="status">Đang gửi đáp án…</p>':''}</div>`;
   }else{
     const f=a.feedback||{};
-    body=`<div class="arcade-feedback"><h2>${f.correct?'Chính xác!':f.timedOut?'Hết giờ':'Thử lại ở câu sau'}</h2><p>${esc(f.text||'')}</p><p>Đáp án: ${esc(s.question?.correctLabel||'')}</p>${s.question?.explanation?`<small>${esc(s.question.explanation)}</small>`:''}</div>`;
+    const verdict = f.timedOut ? quizzoVi.timedOut : f.correct === true ? quizzoVi.correct : quizzoVi.incorrect;
+    // In reward modes a correct answer reaches feedback only after the reward is resolved.
+    const resolvedReward = a.phase === 'feedback' && f.correct === true && s.settings.mode !== 'race';
+    const rewardLabel = s.settings.mode === 'cipher' ? quizzoVi.cipherResult : quizzoVi.rewardResult;
+    body=`<section class="arcade-feedback"><p class="arcade-result-label">${quizzoVi.answerResult}</p><h2>${verdict}</h2>
+      ${!resolvedReward && f.text ? `<p>${esc(f.text)}</p>` : ''}
+      <p>Đáp án: ${esc(s.question?.correctLabel||'')}</p>${s.question?.explanation?`<small>${esc(s.question.explanation)}</small>`:''}</section>
+      ${resolvedReward && f.text ? `<section class="arcade-reward-result"><h3>${rewardLabel}</h3><p>${esc(f.text)}</p></section>` : ''}`;
     if(a.phase==='reward')body+=`<section class="reward-picker"><h3>${s.settings.mode==='treasure'?'Chọn một rương':s.settings.mode==='fishing'?'Chọn vùng thả câu':'Chọn mục tiêu và thử một mã'}</h3>${s.settings.mode==='cipher'?`<label for="hack-target">Mục tiêu ảo</label><select class="field" id="hack-target"><option value="">Kho mã ảo (+40 nếu mở được)</option>${s.players.filter(p=>p.id!==s.me.id&&!p.left).map(p=>`<option value="${p.id}" ${arcadeTarget===p.id?'selected':''}>${esc(p.name)} · ${p.score} mã</option>`).join('')}</select>`:''}<div class="reward-options">${a.rewardChoices.map((label,i)=>`<button data-action="arcade-reward" data-id="${i}" ${liveBusy||connectionLost?'disabled':''}><span>${s.settings.mode==='treasure'?icon('chest'):s.settings.mode==='fishing'?icon('fish'):icon('lock')}</span><strong>${esc(label)}</strong></button>`).join('')}</div></section>`;
-    else body+=liveControl('arcade-next','Câu tiếp theo');
+
   }
-  return `<main class="arcade-main arcade-${s.settings.mode}">${header}${stats}${body}<details class="arcade-mini-ranking"><summary>Bảng đua · Hạng #${s.me.rank}</summary>${arcadeLeaderboard()}</details></main>`;
+  return `<main class="arcade-main arcade-${s.settings.mode}">${header}${stats}${body}<details class="arcade-mini-ranking"><summary>Bảng đua · Hạng #${s.me.rank}</summary>${arcadeLeaderboard()}</details>${a.phase === 'feedback' ? `<div class="arcade-next">${liveControl('arcade-next', quizzoVi.nextQuestion)}</div>` : ''}</main>`;
 }
 let arcadeTarget='';
 function updateArcadeClock(){
