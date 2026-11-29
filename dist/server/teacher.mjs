@@ -3,7 +3,7 @@ import { validateQuiz } from './rooms.mjs';
 import { isGraded, submission, isCorrect, answerLabel, publicQuestion } from './question-types.mjs';
 
 export const BANK={bank:'Vietcombank',account:'1906690134',holder:'LE THAI HOANG SON'};
-export const PRICES={month:59000,year:599000};
+export const PRICES={month:75000,year:780000};
 const fail=(message,status=400,code='TEACHER_ERROR')=>{throw new GameError(message,status,code);};
 const id=()=>crypto.randomUUID();
 const uuid=value=>typeof value==='string'&&/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value);

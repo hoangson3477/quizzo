@@ -177,7 +177,7 @@ test('management library filters draft, ready and trash without rendering user H
 
 test('teacher pages escape names, preserve Free games and prevent spreadsheet formula injection',()=>{
  const {run,nodes}=frontend();run(`currentUser={id:'teacher',email:'teacher@example.invalid',displayName:'Teacher'};teacherOwner='teacher';teacherState={plan:'free',version:0,workspace:{classes:[{id:'c',name:'<img src=x onerror=alert(1)>',students:[]}],folders:[]},limits:{classes:1},assignments:[],orders:[],aiUsage:{generate:0,analyze:0,limit:3},admin:false};page='teacher';render()`);
- assert.ok(nodes.get('#app').innerHTML.includes('&lt;img'));assert.ok(!nodes.get('#app').innerHTML.includes('<img src=x'));assert.match(run('teacherBilling()'),/50 người/);assert.match(run('teacherBilling()'),/59.000/);
+ assert.ok(nodes.get('#app').innerHTML.includes('&lt;img'));assert.ok(!nodes.get('#app').innerHTML.includes('<img src=x'));assert.match(run('teacherBilling()'),/50 người/);assert.match(run('teacherBilling()'),/75.000/);
  assert.match(run('teacherBilling()'),/Đăng ký Pro không kích hoạt AI/);assert.match(run('teacherAI()'),/disabled/);
  assert.ok(run(`teacherCSVCell('=HYPERLINK("bad")')`).charCodeAt(1)===39);assert.ok(run(`teacherCSVCell('  =1+1')`).includes("'  =1+1"));
  run("teacherClassDialog('c')");assert.ok(!nodes.get('#modal-root').innerHTML.includes('<img src=x'));
@@ -189,15 +189,15 @@ test('bank QR matches the published VietQR vector and encodes exact order detail
  const {run,nodes}=frontend();
  // Official response example: https://www.vietqr.io/danh-sach-api/link-tao-ma-nhanh/api-tao-ma-qr
  assert.equal(run(`teacherVietQR({bankBin:'970415',account:'113366668888',amount:79000,reference:'Ung Ho Quy Vac Xin'})`),'00020101021238560010A0000007270126000697041501121133666688880208QRIBFTTA53037045405790005802VN62220818Ung Ho Quy Vac Xin63043ACF');
- const data=run(`teacherVietQR({bankBin:'970436',account:'1906690134',amount:59000,reference:'QZ8BEE85CD3C8E'})`);
+ const data=run(`teacherVietQR({bankBin:'970436',account:'1906690134',amount:75000,reference:'QZ8BEE85CD3C8E'})`);
  const fields=value=>{const result={};for(let i=0;i<value.length;){const id=value.slice(i,i+2),length=Number(value.slice(i+2,i+4));assert.ok(Number.isInteger(length)&&length>0&&i+4+length<=value.length);result[id]=value.slice(i+4,i+4+length);i+=4+length;}return result;};
- const root=fields(data),recipient=fields(fields(root['38'])['01']);assert.equal(recipient['00'],'970436');assert.equal(recipient['01'],'1906690134');assert.equal(root['54'],'59000');assert.equal(fields(root['62'])['08'],'QZ8BEE85CD3C8E');assert.equal(root['53'],'704');
- assert.notEqual(data,run(`teacherVietQR({bankBin:'970436',account:'1906690134',amount:599000,reference:'QZSECONDORDER'})`));
- for(const input of [{amount:-1},{amount:59000.5},{account:'<bad>'},{reference:'<img>'},{bankBin:'unknown'}])assert.throws(()=>run(`teacherVietQR(${JSON.stringify({bankBin:'970436',account:'1906690134',amount:59000,reference:'QZORDER',...input})})`));
- run(`teacherState={bank:{bank:'Vietcombank',account:'1906690134',holder:'LE THAI HOANG SON'}};teacherOrder({reference:'QZ8BEE85CD3C8E',amount:59000,status:'pending'})`);
- let html=nodes.get('#modal-root').innerHTML;assert.match(html,/Mã QR chuyển khoản/);assert.match(html,/<svg/);assert.ok(!html.includes('https://'));assert.match(html,/59.000đ/);
- run(`teacherOrder({reference:'QZ8BEE85CD3C8E',amount:59000,status:'approved'})`);assert.ok(!nodes.get('#modal-root').innerHTML.includes('class="bank-qr-image"'));
- run(`teacherOrder({reference:'<img src=x>',amount:59000,status:'pending'})`);html=nodes.get('#modal-root').innerHTML;assert.ok(!html.includes('<img src=x>'));assert.match(html,/Chưa hiển thị được QR/);
+ const root=fields(data),recipient=fields(fields(root['38'])['01']);assert.equal(recipient['00'],'970436');assert.equal(recipient['01'],'1906690134');assert.equal(root['54'],'75000');assert.equal(fields(root['62'])['08'],'QZ8BEE85CD3C8E');assert.equal(root['53'],'704');
+ assert.notEqual(data,run(`teacherVietQR({bankBin:'970436',account:'1906690134',amount:780000,reference:'QZSECONDORDER'})`));
+ for(const input of [{amount:-1},{amount:75000.5},{account:'<bad>'},{reference:'<img>'},{bankBin:'unknown'}])assert.throws(()=>run(`teacherVietQR(${JSON.stringify({bankBin:'970436',account:'1906690134',amount:75000,reference:'QZORDER',...input})})`));
+ run(`teacherState={bank:{bank:'Vietcombank',account:'1906690134',holder:'LE THAI HOANG SON'}};teacherOrder({reference:'QZ8BEE85CD3C8E',amount:75000,status:'pending'})`);
+ let html=nodes.get('#modal-root').innerHTML;assert.match(html,/Mã QR chuyển khoản/);assert.match(html,/<svg/);assert.ok(!html.includes('https://'));assert.match(html,/75.000đ/);
+ run(`teacherOrder({reference:'QZ8BEE85CD3C8E',amount:75000,status:'approved'})`);assert.ok(!nodes.get('#modal-root').innerHTML.includes('class="bank-qr-image"'));
+ run(`teacherOrder({reference:'<img src=x>',amount:75000,status:'pending'})`);html=nodes.get('#modal-root').innerHTML;assert.ok(!html.includes('<img src=x>'));assert.match(html,/Chưa hiển thị được QR/);
 });
 
 test('homework controls send canonical answers and never submit client-calculated scores',async()=>{

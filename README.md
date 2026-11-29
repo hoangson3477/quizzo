@@ -109,7 +109,7 @@ QR dùng [qrcode-generator của Kazuhiko Arase](https://github.com/kazuhikoaras
 
 Mở **Không gian giáo viên** sau khi đăng nhập. Free: 1 lớp/50 học sinh, 1 bài đang mở, báo cáo 30 ngày; Pro: 20 lớp/1.000 học sinh, 20 bài đang mở, báo cáo chi tiết, bài ôn từ câu sai, thư mục/thư viện chung, CSV mở bằng Excel và in/lưu PDF. Phòng vẫn 50 người ở cả hai gói. Quiz và các chế độ cũ giữ nguyên.
 
-Teacher Pro giá 59.000đ/tháng hoặc 599.000đ/năm, chuyển khoản và đối chiếu thủ công. Tạo đơn ở Free / Pro, chuyển đúng nội dung; tài khoản quản trị được chỉ định mới duyệt được. Duyệt lại cùng đơn không tăng hạn hai lần, một mã giao dịch không được dùng cho nhiều đơn. Không tự gia hạn/trừ tiền. Quyền gói được kiểm tra ở máy chủ; hết hạn vẫn giữ dữ liệu, lớp vượt gói chỉ xem, chỉ một bài đang mở được nhận bài.
+Teacher Pro giá 75.000đ/tháng hoặc 780.000đ/năm, chuyển khoản và đối chiếu thủ công. Tạo đơn ở Free / Pro, chuyển đúng nội dung; tài khoản quản trị được chỉ định mới duyệt được. Duyệt lại cùng đơn không tăng hạn hai lần, một mã giao dịch không được dùng cho nhiều đơn. Không tự gia hạn/trừ tiền. Quyền gói được kiểm tra ở máy chủ; hết hạn vẫn giữ dữ liệu, lớp vượt gói chỉ xem, chỉ một bài đang mở được nhận bài.
 
 Lớp có mã riêng từng học sinh. Giáo viên gửi mã riêng; học sinh dùng mã để tham gia phòng theo lớp hoặc đường dẫn bài tập. Mỗi bài nộp một lần, máy chủ chấm và giữ đề cố định. Tên/mã trong roster không công khai ở trang bài tập. Đăng nhập trước khi tạo phòng để lưu báo cáo về tài khoản; các trận trước bản này không tự trở thành báo cáo mới.
 
