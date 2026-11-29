@@ -31,6 +31,7 @@ function sidebar() {
         <label class="uv-tab-label" for="uv-nav-teacher">${icon('users')}Bàn giáo viên</label>
         <div class="uv-tab-indicator"></div>
       </div>
+    ${currentUser&&authProvider==='supabase'?`<button class="nav-item" data-action="nav" data-id="documents">${icon('book')}Tài liệu</button><button class="nav-item" data-action="nav" data-id="study">${icon('chart')}Tiến độ học tập</button>`:''}
     </nav>
     <div class="sidebar-bottom"><div class="upgrade"><h4>Ý tưởng hay, quiz chất</h4><p>Biến kiến thức của bạn thành<br>cuộc vui cho tất cả mọi người.</p><button data-action="create">Tạo quiz của bạn ${icon('arrow')}</button></div>
       <button class="nav-item" data-action="help">${icon('help')}Hướng dẫn</button>
@@ -86,8 +87,8 @@ function recentActivity() {
 function render() {
   clearInterval(timer);
   rememberUvIndicators(); // the tab indicators are rebuilt below; remember where they are so they can slide
-  const library = page === 'library', reports = page === 'reports';
-  const title = page==='teacher'?'Bàn giáo viên':library ? quizzoVi.myQuizzes : reports ? 'Sổ điểm' : page === 'discover' ? 'Kho quiz' : 'Sảnh chơi';
+  const library = page === 'library', reports = page === 'reports', documents = page === 'documents';
+  const title = documents?'Tài liệu':page==='study'?'Tiến độ học tập':page==='teacher'?'Bàn giáo viên':library ? quizzoVi.myQuizzes : reports ? 'Sổ điểm' : page === 'discover' ? 'Kho quiz' : 'Sảnh chơi';
   const sidebarRoot = $('#sidebar-root');
   if (sidebarRoot) sidebarRoot.innerHTML = sidebar();
   app.innerHTML = `<div class="app-shell"><main class="main">
@@ -95,10 +96,10 @@ function render() {
       <div class="mobile-brand">${brand()}</div><div class="top-actions"><button class="btn secondary" data-action="join">${icon('users')}Tham gia trò chơi</button><button class="btn" data-action="create">${icon('plus')}Tạo quiz</button><button class="icon-btn" data-action="notifications" aria-label="Thông báo">${icon('bell')}<i class="notification-dot"></i></button></div>
     </header>
     <div class="content"><div class="welcome"><div>
-      <h1>${page==='teacher' ? 'Không gian giáo viên' : library ? quizzoVi.myQuizzes : reports ? 'Sổ điểm của bạn' : 'Bàn chơi đã sẵn sàng'}</h1>
-      <p>${page==='teacher' ? 'Quản lý lớp, giao bài và theo dõi tiến bộ của học sinh.' : library ? 'Những bộ quiz bạn đã tạo và lưu.' : reports ? 'Nhìn lại hành trình khám phá kiến thức của bạn.' : 'Một chút tò mò, một chút thử thách, thật nhiều niềm vui.'}</p></div>
+      <h1>${documents?'Tài liệu học tập':page==='study'?'Tiến độ học tập':page==='teacher' ? 'Không gian giáo viên' : library ? quizzoVi.myQuizzes : reports ? 'Sổ điểm của bạn' : 'Bàn chơi đã sẵn sàng'}</h1>
+      <p>${documents?'Quản lý tài liệu và sổ học tập.':page==='study'?'Xem kết quả và chọn nội dung ôn tập.':page==='teacher' ? 'Quản lý lớp, giao bài và theo dõi tiến bộ của học sinh.' : library ? 'Những bộ quiz bạn đã tạo và lưu.' : reports ? 'Nhìn lại hành trình khám phá kiến thức của bạn.' : 'Một chút tò mò, một chút thử thách, thật nhiều niềm vui.'}</p></div>
       <span class="date">${icon('calendar')}${new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'long' }).format(new Date())}</span></div>
-      ${page==='teacher'?teacherPage():reports ? renderReports() : library ? libraryPage() : `
+      ${page==='study'?studyPage():page==='teacher'?teacherPage():documents ? documentsPage() : reports ? renderReports() : library ? libraryPage() : `
         ${library ? '' : hero()}
         <div class="section-heading"><div class="section-title"><span class="kicker">${library ? 'Thư viện của bạn' : 'Bộ sưu tập'}</span><h2>${library ? 'Bộ sưu tập của bạn' : 'Khám phá điều thú vị'} <small>${library ? new Set([...custom.map(q => q.id), ...saved]).size : quizzes.length} bộ quiz</small></h2></div>
           <button class="text-link" data-action="${library ? 'create' : 'view-all'}">${library ? 'Tạo bộ quiz mới' : 'Xem tất cả'} ${icon('arrow')}</button></div>
@@ -111,7 +112,7 @@ ${['Tất cả', 'Khoa học', 'Văn hóa', 'Công nghệ', 'Toán học'].map(v
       `}
       <footer class="footer"><span>© 2026 Quizzo · Made for curious minds</span><span><a href="#" data-action="about">Về Quizzo</a><a href="#" data-action="privacy">Quyền riêng tư</a><span>Tiếng Việt</span></span></footer>
     </div></main></div>`;
-  if (!reports && !library && page!=='teacher') renderCards();
+  if (!reports && !library && !documents && page!=='teacher' && page!=='study') renderCards();
   initUvTabGroups();
   window.quizzoScroll?.sync({ reveal: true }); // dựng lại hiệu ứng cuộn + refresh ScrollTrigger sau khi DOM đổi
 }

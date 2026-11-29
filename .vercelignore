@@ -7,6 +7,8 @@
 !/server/supabase-gateway.mjs
 !/server/teacher-ai.mjs
 !/server/document-import.mjs
+!/server/errors.mjs
+!/server/document-service.mjs
 !package-lock.json
 !package.json
 !vercel.json

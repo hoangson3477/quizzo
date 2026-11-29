@@ -2,13 +2,15 @@ async function handleAction(button) {
   if(draftSaving && $('#editor-form'))return;
   const action = button?.dataset?.action || button?.action;
   const id = button?.dataset?.id || button?.id;
+  if(action.startsWith('study-'))return studyAction(action,id,button);
+  if(action.startsWith('document-'))return handleDocumentAction(action,id);
   if(action.startsWith('teacher-'))return teacherAction(action,button);
   switch (action) {
     case 'close': if ($('#editor-form')) { collectDraft(); backupDraft(); } closeModal(); break;
     case 'home': if (room || game?.selected === null) askExit(); else await leave(); break;
     case 'exit': askExit(); break;
     case 'confirm-exit': case 'leave-closed': await leave(); break;
-    case 'nav': page = id; category = 'Tất cả'; search = ''; render(); if (window.quizzoSmooth) window.quizzoSmooth.scrollTo(0, false); else if (window.scrollTo) window.scrollTo(0, 0); if(id==='library') await refreshLibrary(true); break;
+    case 'nav': if(id==='study')return loadStudy(); page = id; category = 'Tất cả'; search = ''; render(); if (window.quizzoSmooth) window.quizzoSmooth.scrollTo(0, false); else if (window.scrollTo) window.scrollTo(0, 0); if(id==='library') await refreshLibrary(true); if(id==='documents')await loadDocuments(); break;
     case 'detail': detail(id); break;
     case 'save':
       saved = saved.includes(id) ? saved.filter(value => value !== id) : [...saved, id];
@@ -178,21 +180,25 @@ document.addEventListener('keydown', event => {
 });
 
 async function initialize() {
+  const started = performance.now();
   try {
     const [catalog, health] = await Promise.all([api('/api/quizzes', undefined, null), api('/api/health', undefined, null)]);
     quizzes = catalog; networkAddresses = health.network || [];
     authProvider=health.authProvider||'legacy';
     legacySource=health.legacySource||'online';
     if(authProvider==='supabase'&&location.hash.includes('access_token=')){window.history.replaceState(null,'',location.pathname+location.search);toast('Đã quay lại từ xác nhận email. Hãy đăng nhập để tiếp tục.');}
-    currentUser = (await accountApi('/api/auth/me')).user;
+    setCurrentUser(await confirmSession());
     await refreshLibrary();
-    if (await restoreRoom()) return;
+    const restored = await restoreRoom();
+    console.info("[Loading] Success (" + Math.round(performance.now() - started) + "ms)");
+    if (restored) return;
     render();
     const homework=new URL(location.href).searchParams.get('homework');
     if(homework){await openHomework(homework);return;}
     const pin = new URL(location.href).searchParams.get('pin');
     if (/^\d{6}$/.test(pin || '')) joinDialog(pin);
   } catch (error) {
+    console.warn("[Loading] Error - " + quizzoLogCode(error?.code, "INITIALIZATION_FAILED") + " (" + Math.round(performance.now() - started) + "ms)");
     app.innerHTML = `<div class="boot-message"><strong>Chưa kết nối được Quizzo</strong><span>${esc(error.message)}</span><button class="btn" data-action="retry-init">Kết nối lại</button><small>Chạy npm run dev trong thư mục quizzo rồi mở http://localhost:4173</small></div>`;
   }
 }

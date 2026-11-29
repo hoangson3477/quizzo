@@ -12,7 +12,7 @@ function frontend() {
   }
   const node = () => ({ innerHTML: '', textContent: '', value: '', style: {}, classList: { add() {}, remove() {}, toggle() {} }, focus() {}, append() {}, setAttribute() {}, querySelector() { return node(); }, querySelectorAll() { return []; } });
   const context = {
-    console, crypto, URL, location: new URL('http://localhost:4173/'), window: { addEventListener() {} }, Date: TestDate, Math, JSON, Number, String, Array, Set, Intl,
+    console, performance, requestAnimationFrame() {}, crypto, URL, location: new URL('http://localhost:4173/'), window: { addEventListener() {} }, Date: TestDate, Math, JSON, Number, String, Array, Set, Intl,
     document: { querySelector(selector) { if (!nodes.has(selector)) nodes.set(selector, node()); return nodes.get(selector); }, querySelectorAll() { return []; }, addEventListener() {}, createElement: node, body: node() },
     localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) },
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
@@ -20,7 +20,7 @@ function frontend() {
   };
   vm.createContext(context);
   vm.runInContext(readFileSync(new URL('../public/vendor/qrcode.js', import.meta.url), 'utf8'), context);
-  for (const name of ['utils', 'i18n/vi', 'state', 'question-types', 'advanced-questions', 'question-ui', 'arcade-ui', 'library', 'dashboard', 'solo', 'editor', 'presentation', 'rooms', 'teacher']) vm.runInContext(readFileSync(new URL(`../public/js/${name}.js`, import.meta.url), 'utf8'), context);
+  for (const name of ['utils', 'i18n/vi', 'state', 'question-types', 'advanced-questions', 'question-ui', 'arcade-ui', 'library', 'dashboard', 'solo', 'editor', 'presentation', 'rooms', 'teacher', 'notebook-chat', 'learning-tools', 'documents','personal-study']) vm.runInContext(readFileSync(new URL(`../public/js/${name}.js`, import.meta.url), 'utf8'), context);
   const run = source => vm.runInContext(source, context);
   run(`custom = [{id:'local',title:'Quiz local',emoji:'🧪',questions:[{text:'2+2?',answers:['4','5','6','7'],correct:0,duration:5}]}]`);
   return { nodes, storage, run, tick: milliseconds => { now += milliseconds; } };
@@ -221,4 +221,115 @@ test('question bank filters by tag and question text and excludes ordinary share
  assert.match(run("studioBankItems('SINH')"),/Quang hợp/);
  assert.match(run("studioBankItems('quang')"),/Chèn sau câu hiện tại/);
  assert.doesNotMatch(run("studioBankItems('')"),/Không hiển thị/);
+});
+
+test('private document page renders escaped filenames and avoids showing the previous account’s data', () => {
+  const { run, nodes } = frontend();
+  assert.match(run('documentsPage()'), /Đăng nhập/);
+  run(`authProvider = 'supabase'; currentUser = { id: 'second' }; page = 'documents';
+    documentState = { owner: 'first', notebooks: [], sources: [{ name: 'PRIVATE TITLE', status: 'ready' }] };
+    render();`);
+  assert.doesNotMatch(nodes.get('#app').innerHTML, /PRIVATE TITLE/);
+  run(`documentState = { owner: 'second', selected:'draft', notebooks: [{id:'draft',title:'<b>Sổ riêng</b>',role:'owner'}],
+    sources: [{ id:'a', name: '<img src=x onerror=test>.txt', status:'failed', error:'document_requires_ocr' }] };
+    render();`);
+  const page = nodes.get('#app').innerHTML;
+  assert.match(page, /document-upload-form/);
+  assert.match(page, /&lt;img src=x onerror=test&gt;/);
+  assert.match(page, /PDF cần OCR/);
+  assert.doesNotMatch(page, /<img src=x onerror/);
+});
+
+test('document Q&A is available for ready sources and escapes answer text and citation metadata', () => {
+  const { run } = frontend();
+  run(`currentUser={id:'actor'}; notebookChat={owner:'actor',book:'book',conversations:[{id:'chat',title:'Opened'}],
+    conversation:{id:'chat',title:'Opened',turns:[]}}`);
+  assert.match(run("notebookChatPanel({selected:'book',sources:[{status:'pending'}]})"), /Chờ ít nhất một nguồn/);
+  const form = run(`notebookChatPanel({selected:'book',sources:[
+    {id:'one',name:'<b>Lecture</b>',status:'ready'}, {id:'two',name:'Draft lecture',status:'pending'}
+  ]})`);
+  assert.match(form, /notebook-turn-form/);
+  assert.match(form, /&lt;b&gt;Lecture&lt;\/b&gt;/);
+  assert.doesNotMatch(form, /Draft lecture/);
+  const html = run(`formatDocumentAnswer({answer:'<img src=x> [1]',citations:[
+    {sourceName:'<svg>',pageNumber:5,sectionTitle:'<b>Heading</b>',quote:'<script>quote</script>'}
+  ]})`);
+  assert.match(html, /Trang 5/);
+  assert.match(html, /&lt;script&gt;quote&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /<img|<svg|<script/);
+});
+
+test('viewer sees shared source status and private chat states without source editing controls', () => {
+  const { run, nodes } = frontend();
+  run(`authProvider='supabase'; currentUser={id:'viewer'}; page='documents';
+    documentState={owner:'viewer',selected:'book',notebooks:[{id:'book',title:'Teacher',role:'viewer'}],
+      sources:[{id:'ready',name:'Vật lý',status:'ready',mime:'text/plain'}]};
+    notebookChat={owner:'viewer',book:'book',conversations:[{id:'chat',title:'Private chat'}],
+      conversation:{id:'chat',title:'Private chat',turns:[
+        {id:'a',question:'Scope?',status:'ready',response:{answer:'Tài liệu chưa đủ bằng chứng.',citations:[]}},
+        {id:'b',question:'Older?',status:'ready',response:{answer:'Nguồn đã thay đổi.',citations:[]}},
+        {id:'c',question:'Retry?',status:'failed'}
+      ]}};
+    render();`);
+  const html = nodes.get('#app').innerHTML;
+  assert.match(html, /chỉ xem nguồn/);
+  assert.match(html, /Private chat/);
+  assert.match(html, /chưa đủ bằng chứng/);
+  assert.match(html, /Nguồn đã thay đổi/);
+  assert.match(html, /document-chat-retry/);
+  assert.match(html, /document-download/);
+  assert.doesNotMatch(html, /document-delete|document-upload-form|document-sharing|notebook-rename-form/);
+  run("notebookChat.conversation.turns.at(-1).status='pending'; render();");
+  assert.match(nodes.get('#app').innerHTML, /Đang tìm trong tài liệu/);
+});
+
+test('notebook learning form, saved shelf, flashcards and citations render escaped source data',()=>{
+  const {run}=frontend();
+  run("currentUser={id:'student'};documentState={owner:'student',selected:'book',sources:[{id:'source',status:'ready',name:'<Source>'}]}");
+  const html=run("learningPanel(documentState)");
+  assert.match(html,/Công cụ học tập/);assert.match(html,/&lt;Source&gt;/);assert.doesNotMatch(html,/<Source>/);
+  const result=run(`learningResult({item:{title:'Cards',kind:'flashcards',saved:true,id:'card',config:{mode:'cards'},
+    material:{coverage:{used:1,total:64},items:[{front:'<Front>',back:'Back',topic:'Velocity',difficulty:'medium',
+      citations:[{sourceId:'src',sourceName:'Motion',quote:'Distance < length',pageNumber:3}]}]}}})`);
+  assert.match(result,/1 \/ 64/);assert.match(result,/&lt;Front&gt;/);assert.match(result,/Trang 3/);
+  assert.match(result,/Distance &lt; length/);assert.doesNotMatch(result,/learning-studio/);
+  assert.match(run("learningResult({list:[{title:'Học liệu cũ',kind:'quiz',id:'x',available:false}]})"),/Nguồn đã thay đổi/);
+  assert.match(run("learningFields('explanation','passage')"),/name="passage"/);
+  assert.match(run("learningPanel({selected:'book',sources:[]})"),/Cần ít nhất một nguồn/);
+});
+
+test('login waits for the verified session and a library error preserves a valid account', async () => {
+  const {run} = frontend();
+  run(`
+    let notices = [], sessionUser = null, libraryStatus = 200;
+    const fixtureUser = {id:'user-a',displayName:'Quizzo QA',username:'quizzo_qa'};
+    toast = message => notices.push(message);
+    const authForm = {dataset:{register:'false'},button:{isConnected:true},querySelector(){return this.button;}};
+    const originalQuery = document.querySelector;
+    document.querySelector = id => id === '#auth-form' ? authForm : originalQuery(id);
+    const response = (status, data) => ({ok:status===200,status,json:async()=>data});
+    const AbortSignal = {timeout(){}};
+    const fetch = async path => {
+      if (path === '/api/auth/login') return response(200,{user:fixtureUser});
+      if (path === '/api/auth/me') return response(200,{user:sessionUser});
+      if (path === '/api/auth/logout') { sessionUser = null; return response(200,{}); }
+      return libraryStatus === 200 ? response(200,{quizzes:[]}) : response(libraryStatus,{error:'Library unavailable'});
+    };
+  `);
+  await run('submitAuth()');
+  assert.equal(run('currentUser'), null);
+  assert.equal(run('notices.length'), 0);
+  assert.match(run("$('#auth-error').textContent"), /Chưa xác nhận/);
+  run('sessionUser = fixtureUser; libraryStatus = 401');
+  await run('submitAuth()');
+  assert.equal(run('currentUser.id'), 'user-a');
+  assert.equal(run('page'), 'home');
+  assert.match(run('sidebar()'), /Quizzo QA/);
+  assert.match(run('sidebar()'), /data-id="library"/);
+  assert.doesNotMatch(run('sidebar()'), /data-action="register"/);
+  run('sessionUser = null');
+  await run('refreshLibrary()');
+  assert.equal(run('currentUser'), null);
+  assert.doesNotMatch(run('sidebar()'), /data-id="documents"/);
+  assert.match(run('sidebar()'), /Đăng nhập để lưu quiz/);
 });

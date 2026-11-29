@@ -48,3 +48,33 @@ test('Vercel health advertises Supabase with no SQLite/D1 migration source and s
   assert.equal(config.outputDirectory, 'public');
   assert.deepEqual(config.rewrites, [{ source: '/api/:path*', destination: '/api/index' }]);
 });
+
+test('Gemini server configuration stays out of browser responses and does not enable Teacher AI', async () => {
+  const secret = 'gemini-test-secret-only-on-server';
+  const config = { ...env, GEMINI_API_KEY: secret, GEMINI_GENERATION_MODEL: 'gemini-3.8-flash' };
+  const never = () => { assert.fail('Unexpected provider call'); };
+  let response = await handleVercelApi(new Request('https://quizzo.example/api/teacher/ai/status'), config, never);
+  const availability = await response.text();
+  assert.equal(JSON.parse(availability).enabled, false);
+  assert.ok(!availability.includes(secret));
+
+  response = await handleVercelApi(new Request('https://quizzo.example/api/teacher/internal/ai-context',
+    { method: 'POST' }), config, never);
+  assert.equal(response.status, 404);
+  assert.ok(!(await response.text()).includes(secret));
+
+  const analyze = new Request('https://quizzo.example/api/teacher/ai/analyze', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ consent: true, requestId: crypto.randomUUID() })
+  });
+  response = await handleVercelApi(analyze, {
+    ...config, QUIZZO_AI_PROVIDER: 'gateway', VERCEL_OIDC_TOKEN: 'test'
+  }, async (url, request) => {
+    assert.equal(url, env.SUPABASE_URL + '/functions/v1/quizzo-api');
+    assert.equal(JSON.parse(request.body).path, '/api/auth/me');
+    assert.ok(!request.body.includes(secret));
+    return Response.json({ user: null });
+  });
+  assert.equal(response.status, 401);
+  assert.ok(!(await response.text()).includes(secret));
+});

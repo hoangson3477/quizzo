@@ -43,9 +43,13 @@ async function createQuiz(id) {
   if (!currentUser) return authDialog();
   const existing = id ? await fullQuiz(id) : null;
   const pending = id ? read(draftKey(id), null) : null;
+  openQuizEditor(existing, pending, id);
+}
+
+function openQuizEditor(existing, pending, pendingId = existing?.id) {
   draft = existing ? structuredClone(existing) : { id:newQuizId(), title:'', desc:'', category:'Của bạn', status:'draft', questions:[emptyQuestion()] };
   draftIndex = 0; renderEditor();
-  if (pending) $('#editor-note').innerHTML = `Có bản soạn chưa lưu trên thiết bị này. <button type="button" class="text-link" data-action="recover-draft" data-id="${esc(id)}">Khôi phục bản soạn</button>`;
+  if (pending) $('#editor-note').innerHTML = `Có bản soạn chưa lưu trên thiết bị này. <button type="button" class="text-link" data-action="recover-draft" data-id="${esc(pendingId)}">Khôi phục bản soạn</button>`;
 }
 
 function renderEditor() {
@@ -53,6 +57,7 @@ function renderEditor() {
   if (!draft.questions.length) draft.questions.push(emptyQuestion());
   draftIndex = Math.max(0, Math.min(draftIndex, draft.questions.length - 1));
   const question = draft.questions[draftIndex], index = draftIndex;
+  if (draft.learningReview) return renderLearningReview(draft,question,index);
   const type=QuizzoQuestions.typeOf(question);
   if(type==='puzzle'&&question.correctOrder){question.answers=question.correctOrder.map(i=>question.answers[i]);question.correctOrder=question.answers.map((_,i)=>i);}
   const image = typeof question.image === 'string' && /^https?:\/\//i.test(question.image) ? question.image : '';
@@ -63,6 +68,7 @@ function renderEditor() {
     <div class="question-editor"><div class="editor-heading"><strong>Câu ${index+1}</strong><div><button type="button" data-action="move-question" data-id="${index}" data-direction="-1" ${index===0?'disabled':''} aria-label="Đưa câu lên">↑</button><button type="button" data-action="move-question" data-id="${index}" data-direction="1" ${index===draft.questions.length-1?'disabled':''} aria-label="Đưa câu xuống">↓</button><button type="button" data-action="duplicate-question">Nhân bản</button>${draft.questions.length>1?`<button type="button" data-action="remove-question" data-id="${index}">Xóa câu</button>`:''}</div></div>
       <label for="question-text">Nội dung câu hỏi</label><textarea class="field question-input" id="question-text" data-q="${index}" data-field="text" maxlength="240" rows="2" placeholder="Nhập câu hỏi của bạn…">${esc(question.text)}</textarea>
       <label for="question-type">Loại câu hỏi</label><select class="field" id="question-type">${Object.entries(QuizzoQuestions.labels).map(([key,label])=>`<option value="${key}" ${type===key?'selected':''}>${label}</option>`).join('')}</select>
+      ${draft.learningOrigin ? '<button type="button" class="btn secondary" data-action="document-learning-original">Xem học liệu và trích dẫn của bản gốc</button><div class="learning-tools" id="learning-original"></div>' : ''}
       ${question.sourceQuote?`<aside class="editor-source"><strong>Trích từ tài liệu</strong><blockquote>${esc(question.sourceQuote)}</blockquote></aside>`:''}
       ${editorAnswerFields(question,index)}
       <details><summary>Công cụ Teacher Pro</summary><button type="button" class="btn secondary" data-action="teacher-bank">Ngân hàng câu hỏi</button><button type="button" class="btn secondary" data-action="teacher-pdf">Nhập bài giảng PDF</button><div id="studio-tools"></div></details>
@@ -76,8 +82,10 @@ function renderEditor() {
 }
 
 function collectDraft() {
-  if (!draft || !$('#quiz-title')) return;
-  draft.title = $('#quiz-title').value; draft.desc = $('#quiz-desc').value; draft.category = $('#quiz-category').value;
+  if (!draft || !$('#editor-form')) return;
+  if (!draft.learningReview && $('#quiz-title')) {
+    draft.title = $('#quiz-title').value; draft.desc = $('#quiz-desc').value; draft.category = $('#quiz-category').value;
+  }
   document.querySelectorAll('[data-q]').forEach(element=>{
     const q = draft.questions[+element.dataset.q];
     if(element.dataset.pinField){q.target||={x:0.5,y:0.5,radius:0.1};q.target[element.dataset.pinField]=Number(element.value)/100;return;}
@@ -93,7 +101,7 @@ function collectDraft() {
 }
 
 function backupDraft() {
-  if (!draft || !currentUser) return;
+  if (!draft || !currentUser || draft.learningReview) return;
   write(draftKey(draft.id), draft); write('quizzo-last-draft:' + currentUser.id, draft.id);
 }
 function resumeDraft(id = read('quizzo-last-draft:' + currentUser.id, null)) {
@@ -110,6 +118,8 @@ function changeQuestion(index, direction) {
 
 async function saveQuiz(status = 'ready', asCopy = false) {
   if (draftSaving || !currentUser) return;
+  if (draft.learningReview) return saveLearningReview();
+  if (draft.learningOrigin && status === 'ready' && !confirm('Bạn đã kiểm tra câu hỏi, đáp án và nguồn của bản quiz này và muốn đánh dấu sẵn sàng?')) return;
   collectDraft(); backupDraft();
   const originalKey=draftKey(draft.id), originalId=draft.id, owner=currentUser.id;
   if (asCopy) draft = {...draft,id:newQuizId(),serverStored:false,version:undefined};

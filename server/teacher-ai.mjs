@@ -71,7 +71,7 @@ export async function handleTeacherAI(request,env,gateway,generate=generateTeach
    const bytes=Uint8Array.from(atob(JSON.parse(raw).base64),c=>c.charCodeAt(0));
    if(bytes.length>2097152||new TextDecoder().decode(bytes.subarray(0,5))!=='%PDF-')throw Error();
    const pdf=await getDocumentProxy(bytes,{isEvalSupported:false});
-   try{return pdf.numPages<=30?json({pages:pdf.numPages},200,state.headers):json({error:'Tối đa 30 trang mỗi PDF.'},400);}finally{await pdf.destroy();}
+   try{return pdf.numPages<=30?json({pages:pdf.numPages},200,state.headers):json({error:'Tối đa 30 trang mỗi PDF.'},400);}finally{await pdf.loadingTask.destroy();}
   }catch{return json({error:'PDF không đọc được, có mật khẩu hoặc vượt 2 MB.'},400);}
  }
  if(url.pathname==='/api/teacher/ai/status')return request.method==='GET'?json(availability):json({error:'Dùng GET.'},405);

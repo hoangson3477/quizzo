@@ -1,0 +1,19 @@
+.notebook-chat {margin-top: 1rem}
+.notebook-chat-bar {display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap}
+.notebook-chat-history {display: grid; list-style: none; padding: 0; gap: 1rem; max-height: 34rem; overflow: auto}
+.notebook-turn {display: grid; gap: .5rem; min-width: 0}
+.notebook-user, .notebook-assistant {padding: .75rem; border-radius: 12px; overflow-wrap: anywhere}
+.notebook-user {background: #f0ebff}
+.notebook-assistant {background: #f4f5fa}
+.notebook-turn small {display: inline-block; margin-left: .55rem; color: #655d78}
+.notebook-turn p {white-space: pre-wrap}
+.notebook-assistant blockquote {margin: .45rem 0 .7rem; padding-left: .6rem; border-left: 2px solid #8c73d6}
+.notebook-chat details label {overflow-wrap: anywhere}
+.learning-tools {margin-block:1rem; overflow-wrap:anywhere}
+.learning-tools form,.learning-tools fieldset,.learning-tools article {display:grid; gap:.5rem}
+.learning-tools fieldset {border:1px solid #dcd7e5; border-radius:.65rem; min-width:0}
+.learning-fields {display:grid; gap:.6rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+.learning-tools article {padding:.8rem 0; border-bottom:1px solid #dedbe6}
+.learning-tools summary {cursor:pointer}
+.learning-tools form button {justify-self:start}
+.learning-tools blockquote {border-left:2px solid #8c73d6; padding-left:.7rem; margin:.5rem 0}
