@@ -1,45 +1,196 @@
-.teacher-banner{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:28px;border-radius:22px;background:linear-gradient(125deg,#ede7ff,#dff4ed);margin-bottom:22px}.teacher-banner h2{margin:14px 0 8px}.plan-badge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:1.3px;background:#e9e0ff;color:#60449c;padding:7px 10px;border-radius:8px}.teacher-tabs{display:flex;gap:8px;overflow:auto;padding-bottom:12px;margin-bottom:18px}.teacher-tabs .chip{white-space:nowrap}.teacher-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}.teacher-card{background:#fff;border:1px solid #e9e4ef;padding:24px;border-radius:18px;margin-bottom:16px;overflow-wrap:anywhere}.teacher-card h3{margin-top:0}.teacher-card p{line-height:1.65;color:#6f657e}.teacher-card .btn{margin:4px 6px 4px 0}.teacher-card .field{width:100%;box-sizing:border-box}.teacher-table-wrap{overflow:auto;margin:16px 0}.teacher-table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}.teacher-table th{background:#f5f1fb;color:#655775}.teacher-table th,.teacher-table td{padding:12px;border-bottom:1px solid #e9e4ef;vertical-align:top}.teacher-table td:first-child{min-width:160px}.teacher-content>p{color:#786d86;line-height:1.7}.teacher-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #eee;padding:12px 0}.plan-price{font-size:36px;color:#554074}.plan-price small{font-size:15px}.pricing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pricing-grid li{margin:12px 0;line-height:1.6}.pro-card{border:2px solid #a88acb}.teacher-consent{display:flex;gap:12px;align-items:flex-start;line-height:1.7;margin:18px 0}.teacher-consent input{flex:none;margin-top:6px}.bank-details{background:#f6f2fc;padding:16px 24px;border-radius:14px}.teacher-report-print>h2{font-size:22px}#teacher-form>.field{width:100%;box-sizing:border-box;margin-bottom:12px}#teacher-form>label{display:block;margin-top:12px}#teacher-form>label.teacher-consent{display:flex}.ai-card{background:linear-gradient(125deg,#fff,#f4f0ff)}.teacher-card hr{border:0;border-top:1px solid #e9e4ef;margin:24px 0}.teacher-table details{font-size:12px;margin-top:8px;max-width:320px}.teacher-table details summary{cursor:pointer;color:#7c5aab}
-@media(max-width:700px){.teacher-banner{align-items:flex-start;flex-direction:column;padding:22px}.pricing-grid{grid-template-columns:1fr}.teacher-card{padding:18px}.teacher-row{align-items:flex-start;flex-direction:column}.teacher-tabs{margin-right:-16px}.teacher-table{font-size:12px}}
-body:has(.modal-backdrop){overflow:hidden}
-.teacher-ai-steps,.teacher-ai-setup ol{font-size:12px;line-height:1.9;color:#78678b;padding-left:22px}.teacher-ai-steps li,.teacher-ai-setup li{margin:9px 0}.teacher-ai-setup{padding:16px;background:#f6f1fc;border-radius:12px;margin:18px 0;line-height:1.8;overflow-wrap:anywhere}.teacher-ai-setup summary{font-size:12px;color:#775995;cursor:pointer;font-weight:650}.teacher-ai-setup code{font-size:11px}
-.modal:has(.bank-payment-layout){width:820px}
-.bank-payment-layout{display:grid;grid-template-columns:minmax(0,1fr) 238px;gap:20px;align-items:stretch;margin:20px 0}
-.bank-payment-layout .bank-details{min-width:0;padding:20px 24px}
-.bank-info{margin:0}.bank-info>div{padding:11px 0}.bank-info dt{font-size:10px;color:#9688a8;margin-bottom:7px}.bank-info dd{margin:0;font-size:13px;line-height:1.65;font-weight:650;color:#655478;overflow-wrap:anywhere}.bank-info dd.bank-amount{color:#7754c4;font-size:21px}
-.bank-qr{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1px solid #e9e2f3;border-radius:14px;background:#fff;padding:16px 12px}
-.bank-qr-label{font-size:9px;letter-spacing:1px;font-weight:700;color:#8b7a9f;line-height:1.7}.bank-qr-image{width:210px;max-width:100%;margin:10px 0;background:#fff}.bank-qr-image svg{display:block;width:100%;height:auto;fill:#000;stroke:none;shape-rendering:crispEdges}.bank-qr>strong{font-size:19px;color:#665080}.modal .bank-qr p{font-size:10px;line-height:1.8;margin:9px 0 0}.bank-qr-inactive h3{font-size:14px;line-height:1.6}.modal .bank-payment-note{font-size:11px}
-@media(max-width:600px){.bank-payment-layout{grid-template-columns:minmax(0,1fr);gap:14px}.bank-payment-layout .bank-details{padding:16px 20px}.bank-info>div{padding:8px 0}.bank-qr{padding:20px}.bank-qr-image{width:230px}}
-.modal-backdrop{grid-template-columns:minmax(0,1fr)}
-.modal{min-width:0;justify-self:center;overflow-wrap:anywhere}
-.modal-head{gap:16px;min-width:0}.modal-head h2{min-width:0;line-height:1.45}.modal-head .icon-btn{flex:none;min-width:40px;min-height:40px}
-.modal-actions{flex-wrap:wrap}.modal-actions .btn{min-width:0}
-.teacher-content,.teacher-table-wrap,.teacher-banner>div{min-width:0}
-.teacher-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
-.pricing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-.modal:has(.teacher-report-print){width:940px;padding:0;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 40px)}
-.modal:has(.teacher-report-print)>.modal-head{flex:none;margin:0;padding:16px 24px;border-bottom:1px solid var(--border)}
-.modal:has(.teacher-report-print)>.modal-head h2{font-size:14px;color:#766c88;letter-spacing:0;font-weight:600}
-.teacher-report-print{min-height:0;min-width:0;overflow-y:auto;overscroll-behavior:contain;padding:26px;scrollbar-gutter:stable}
-.report-eyebrow{font-size:10px;letter-spacing:1.4px;font-weight:700;color:#8060b1}
-.report-intro h2{font-size:25px;line-height:1.4;margin:10px 0 8px;letter-spacing:-.65px}
-.report-intro p{margin:0;color:#81788d}
-.report-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:24px 0 28px}
-.report-overview>div{min-width:0;background:#f7f4fc;border:1px solid #eee7f8;border-radius:14px;padding:16px}
-.report-overview dt{font-size:11px;color:#80758e}.report-overview dd{font-size:28px;font-weight:750;margin:9px 0 0;color:#5e458d}
-.report-overview dd span{display:block;font-size:10px;font-weight:400;color:#8c809b;margin-top:4px;line-height:1.5}
-.report-section{margin:26px 0}.report-section h3{font-size:16px;margin:0 0 6px;letter-spacing:-.3px}.modal .report-section-note{font-size:11px;margin:0 0 16px;color:#857a94}
-.report-questions{padding:0;margin:0;list-style:none;border:1px solid #eae4f2;border-radius:14px;overflow:hidden}
-.report-question{display:grid;grid-template-columns:minmax(0,1fr) 112px;align-items:center;gap:18px;padding:17px 18px;border-bottom:1px solid #eee9f5}.report-question:last-child{border:0}
-.report-question-copy{display:flex;align-items:flex-start;gap:12px;min-width:0}.report-question-number{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#f3effa;color:#8a75a4;font-size:11px;font-weight:650}
-.modal .report-question-copy p{margin:2px 0 0;font-size:12px;line-height:1.7;color:#41384f}
-.report-question-score{display:flex;align-items:flex-end;flex-direction:column;gap:6px;min-width:0}.report-question-score small{font-size:10px;color:#8a8095}
-.report-score{font-size:12px;font-weight:750;color:#8d809b;line-height:1.5}.report-score.report-tone-good{color:#257e62}.report-score.report-tone-review{color:#ad5e4d}.report-score.report-tone-medium{color:#9b781e}
-.report-meter{display:block;width:100%;height:5px;border:0;border-radius:5px;overflow:hidden;appearance:none;background:#f0ebf5;color:#b68ae1}.report-meter::-webkit-progress-bar{background:#f0ebf5;border-radius:5px}.report-meter::-webkit-progress-value{background:#bc9adf;border-radius:5px}.report-meter.report-tone-good::-webkit-progress-value{background:#7ec4a9}.report-meter.report-tone-review::-webkit-progress-value{background:#dfa28e}.report-meter::-moz-progress-bar{background:currentColor}.report-meter.report-tone-good{color:#7ec4a9}.report-meter.report-tone-review{color:#dfa28e}
-.report-learners{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
-.report-learner{padding:18px;border:1px solid #eae4f2;border-radius:14px;min-width:0}.report-learner h4{font-size:13px;margin:0 0 16px}.report-learner dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}.report-learner dt{font-size:10px;color:#8a7e98}.report-learner dd{font-size:20px;font-weight:650;margin:8px 0 0}.report-learner dd span{font-size:10px;font-weight:400;color:#8a7e98;display:block;margin-top:4px}.report-learner details{font-size:11px;margin-top:16px;line-height:1.7}.report-learner summary{cursor:pointer;color:#8060b1}.report-learner>.btn{margin-top:14px}
-.modal .report-roster{font-size:11px;background:#faf8fd;padding:12px 14px;border-radius:10px}
-.teacher-report-print .teacher-card{margin:24px 0 0;padding:22px;background:#faf8fe;border-color:#e9dff5}.teacher-report-print .plan-badge{font-size:9px;letter-spacing:.5px;line-height:1.7}.teacher-report-print .teacher-card h3{margin:15px 0 12px;font-size:17px}.teacher-report-print .teacher-card h4{font-size:12px;margin:22px 0 8px;color:#6f558e}.teacher-report-print .teacher-card ul,.teacher-report-print .teacher-card ol{padding-left:20px;font-size:12px;line-height:1.9;color:#736580}.teacher-report-print .sample-note{font-size:10px;border-top:1px solid #eae2f3;padding-top:14px}
-.report-actions{flex:none;margin:0;padding:15px 24px;border-top:1px solid var(--border);background:#fff}.report-actions .btn{font-size:11px;padding:12px;line-height:1.5}
-@media(max-width:400px){.topbar{padding:0 14px;gap:8px}.mobile-brand{font-size:22px}.top-actions>.btn{padding:9px 8px}.top-actions>.icon-btn{display:none}}
-@media(max-width:700px){.pricing-grid{grid-template-columns:1fr}.teacher-tabs{margin-right:0}.modal-backdrop{padding:10px}.modal:has(.teacher-report-print){max-height:calc(100dvh - 20px);border-radius:16px}.modal:has(.teacher-report-print)>.modal-head{padding:10px 16px}.teacher-report-print{padding:20px 16px;scrollbar-gutter:auto}.report-intro h2{font-size:21px}.report-overview{gap:7px;margin:20px 0 24px}.report-overview>div{padding:12px 9px}.report-overview dt{font-size:9px;line-height:1.6}.report-overview dd{font-size:23px}.report-overview dd span{font-size:9px}.report-question{grid-template-columns:minmax(0,1fr) 76px;padding:14px 12px;gap:12px}.report-question-copy{gap:8px}.report-question-number{width:23px;height:23px;font-size:10px}.modal .report-question-copy p{font-size:11px;margin:0}.report-question-score small{font-size:9px}.report-score{font-size:11px}.report-actions{padding:12px 16px;gap:8px}.report-actions .btn:first-child{flex-basis:100%}.report-actions .btn{padding:10px;font-size:10px}.teacher-report-print .teacher-card{padding:16px}}
-@media print{body{overflow:visible!important}body>*{display:none!important}body>#modal-root{display:block!important;position:static!important;background:none!important}.modal-backdrop{position:static!important;background:none!important;display:block!important;padding:0!important}.modal{position:static!important;width:auto!important;max-width:none!important;max-height:none!important;overflow:visible!important;box-shadow:none!important;border:0!important;display:block!important}.modal>*{display:none!important}.modal>.teacher-report-print{display:block!important;padding:0!important;overflow:visible!important}.teacher-report-print *{color:#000!important;background:white!important}.teacher-report-print .btn{display:none!important}.teacher-table-wrap{overflow:visible!important}.teacher-table{font-size:10px}.teacher-table tr,.report-question,.report-learner{break-inside:avoid}}
+/* Teacher table */
+.teacher-banner{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:28px;border-radius:16px;background:var(--teal-ink);color:var(--surface);border:0;box-shadow:inset 0 3px 0 var(--mustard);margin-bottom:22px}
+.teacher-banner>div{min-width:0}
+.teacher-banner h2{font-family:var(--display);font-size:30px;font-weight:600;letter-spacing:-.4px;margin:12px 0 8px;color:var(--surface);line-height:1.2}
+.teacher-banner p{font-size:12px;line-height:1.7;color:rgba(251,245,232,.72);margin:0}
+.teacher-banner .btn{background:transparent;border-color:rgba(251,245,232,.38);color:var(--surface);flex:none}
+.teacher-banner .btn:hover{background:rgba(251,245,232,.1);border-color:var(--mustard);color:var(--mustard)}
+.plan-badge{display:inline-block;font-size:9px;font-weight:600;letter-spacing:0;text-transform:none;background:transparent;color:var(--mustard);border:1px solid var(--mustard);padding:5px 8px;border-radius:4px;line-height:1.3}
+.teacher-banner .plan-badge{color:var(--mustard);border-color:var(--mustard)}
+.teacher-tabs{display:flex;gap:6px;overflow:auto;padding-bottom:12px;margin-bottom:18px;scrollbar-width:thin}
+.teacher-tabs .chip{white-space:nowrap;font-size:11px;padding:8px 11px}
+.teacher-content>p{color:var(--ink-soft);line-height:1.75;font-size:12px;max-width:900px}
+.teacher-content .section-heading h2{font-size:25px}
+.teacher-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.teacher-card{background:var(--surface);border:1px solid var(--line);padding:24px;border-radius:12px;margin-bottom:16px;overflow-wrap:anywhere;min-width:0}
+.teacher-card h2{font-family:var(--display);font-size:25px;font-weight:600;letter-spacing:-.3px;margin:0 0 12px;color:var(--ink)}
+.teacher-card h3{font-family:var(--display);font-size:19px;font-weight:600;letter-spacing:-.2px;margin:0 0 10px;color:var(--ink);line-height:1.35}
+.teacher-card h4{margin:20px 0 8px;font-size:13px;color:var(--ink)}
+.teacher-card p{line-height:1.75;color:var(--ink-soft);font-size:11px;margin:0 0 12px}
+.teacher-card ul,.teacher-card ol{padding-left:20px;color:var(--ink-soft);font-size:11px;line-height:1.9;margin:12px 0}
+.teacher-card li{margin:3px 0}
+.teacher-card .btn{margin:4px 6px 4px 0;font-size:10px;padding:9px 12px}
+.teacher-card .field{width:100%;box-sizing:border-box;margin:4px 0 8px}
+.teacher-card code{background:var(--board);border:1px solid var(--line);border-radius:3px;padding:1px 4px;font-size:10px;color:var(--teal-strong)}
+.teacher-card hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+.teacher-table-wrap{overflow:auto;margin:16px 0;border:1px solid var(--line);border-radius:8px}
+.teacher-table{width:100%;border-collapse:collapse;text-align:left;font-size:12px;background:var(--surface)}
+.teacher-table th{background:var(--teal-soft);color:var(--teal-strong);font-weight:600;font-size:10px}
+.teacher-table th,.teacher-table td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.teacher-table tr:last-child td{border-bottom:0}
+.teacher-table td:first-child{min-width:160px}
+.teacher-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:11px 0;font-size:11px;color:var(--ink-soft);flex-wrap:wrap}
+.teacher-row .btn{margin:0}
+.teacher-card .plan-badge{margin-bottom:12px}
+.pricing-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.pricing-grid .teacher-card{height:100%}
+.pro-card{border-color:var(--teal);border-top:4px solid var(--teal);background:var(--surface-raised)}
+.plan-price{display:block;font-family:var(--display);font-size:34px;font-weight:600;letter-spacing:-.5px;color:var(--ink);margin:10px 0 6px;line-height:1.1}
+.plan-price small{font-family:'Be Vietnam Pro',sans-serif;font-size:11px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:3px}
+.ai-card{border-top:3px solid var(--mustard)}
+.teacher-ai-steps{margin:14px 0}
+.teacher-ai-setup{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;font-size:11px;line-height:1.8}
+.teacher-ai-setup summary{cursor:pointer;font-weight:600;color:var(--teal-strong)}
+.teacher-ai-setup a{text-decoration:underline;text-underline-offset:2px}
+#teacher-form>.field,#teacher-form>label{width:100%}
+#teacher-form>label{display:block;margin:15px 0 6px;font-size:11px;font-weight:600;color:var(--ink-soft)}
+#teacher-form>label.teacher-consent{display:flex;align-items:flex-start;gap:9px;line-height:1.7;font-weight:400;margin-top:15px}
+#teacher-form>label.teacher-consent input{width:17px;height:17px;margin-top:2px;accent-color:var(--teal);flex:none}
+#teacher-form>.btn{margin-top:16px}
+.teacher-consent{display:flex;align-items:flex-start;gap:9px;line-height:1.7;font-size:11px;margin:12px 0}
+.teacher-consent input{width:17px;height:17px;margin-top:2px;accent-color:var(--teal);flex:none}
+.modal .teacher-card{box-shadow:none;margin:12px 0}
+.modal .teacher-card h3{font-size:17px}
+.modal .teacher-card .btn{font-size:10px}
+.modal .bank-payment-note{font-size:10px;color:var(--muted);line-height:1.8;margin-top:18px}
+.modal .report-roster{font-size:10px;color:var(--muted);margin-top:14px}
+.modal .report-section-note{font-size:10px;color:var(--muted);margin:4px 0 14px}
+.modal:has(.bank-payment-layout){width:760px}
+.modal:has(.teacher-report-print){width:1000px;max-height:94vh;border-top-color:var(--teal)}
+.modal:has(.teacher-report-print)>.modal-head{position:sticky;top:0;background:var(--surface);z-index:2;padding:2px 0 12px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.modal:has(.teacher-report-print)>.modal-head h2{font-size:23px}
+.modal>.teacher-report-print{padding:0}
+
+/* bank transfer */
+.bank-payment-layout{display:grid;grid-template-columns:1fr 250px;gap:18px;margin:18px 0}
+.bank-payment-layout .bank-details{background:var(--board);border:1px solid var(--line);border-radius:10px;padding:18px}
+.bank-info{margin:0;display:grid;gap:0}
+.bank-info>div{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:10px 0;font-size:11px}
+.bank-info>div:last-child{border-bottom:0}
+.bank-info dt{color:var(--muted);flex:none}
+.bank-info dd{margin:0;text-align:right;color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.bank-info dd.bank-amount{font-family:var(--display);font-size:19px;color:var(--brick);font-weight:600}
+.bank-qr{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.bank-qr-label{display:block;font-size:9px;font-weight:600;letter-spacing:0;color:var(--muted);margin-bottom:10px;text-transform:none}
+.bank-qr-image{width:100%;max-width:210px;background:#fff;border:1px solid var(--line);border-radius:4px;padding:4px}
+.bank-qr-image svg{display:block;width:100%;height:auto}
+.bank-qr>strong{font-family:var(--display);font-size:21px;color:var(--ink);margin:10px 0 4px;font-weight:600}
+.bank-qr p{font-size:10px;color:var(--muted);line-height:1.7;margin:0}
+.bank-qr-inactive h3{font-family:var(--display);font-size:18px;margin:0 0 8px;color:var(--ink)}
+.bank-qr-inactive p{font-size:10px;color:var(--muted);line-height:1.7}
+
+/* reports */
+.teacher-report-print{color:var(--ink)}
+.report-intro{padding-bottom:16px;border-bottom:2px solid var(--ink);margin-bottom:20px}
+.report-eyebrow{display:block;font-size:9px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--brick);margin-bottom:6px}
+.report-intro h2{font-family:var(--display);font-size:30px;font-weight:600;letter-spacing:-.4px;margin:0 0 6px;line-height:1.2}
+.report-intro p{font-size:11px;color:var(--ink-soft);margin:0}
+.report-overview{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 24px}
+.report-overview>div{background:var(--board);border:1px solid var(--line);border-radius:8px;padding:14px}
+.report-overview dt{font-size:9px;color:var(--muted);margin-bottom:4px}
+.report-overview dd{font-family:var(--display);font-size:24px;font-weight:600;margin:0;color:var(--ink);font-variant-numeric:tabular-nums}
+.report-overview dd span{font-family:'Be Vietnam Pro',sans-serif;font-size:9px;color:var(--muted);font-weight:400;letter-spacing:0}
+.report-section{margin:24px 0}
+.report-section h3{font-family:var(--display);font-size:21px;font-weight:600;margin:0 0 4px;color:var(--ink)}
+.report-questions{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+.report-question{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.report-question-copy{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.report-question-copy p{margin:0;font-size:11px;line-height:1.7}
+.report-question-number{width:22px;height:22px;flex:none;border-radius:50%;background:var(--board);border:1px solid var(--line);display:grid;place-items:center;font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums}
+.report-question-score{text-align:right;flex:none;min-width:76px}
+.report-question-score small{display:block;font-size:8px;color:var(--muted);margin-top:3px}
+.report-score{display:inline-block;font-family:var(--display);font-size:17px;font-weight:600;color:var(--ink)}
+.report-tone-good{color:var(--teal)}
+.report-tone-medium{color:var(--mustard-strong)}
+.report-tone-review{color:var(--brick)}
+.report-tone-neutral{color:var(--muted)}
+.report-meter{width:100%;height:5px;border:0;border-radius:3px;background:var(--board-deep);overflow:hidden;margin-top:5px;appearance:none}
+.report-meter::-webkit-progress-bar{background:var(--board-deep);border-radius:3px}
+.report-meter::-webkit-progress-value{background:var(--teal);border-radius:3px}
+.report-meter::-moz-progress-bar{background:var(--teal);border-radius:3px}
+.report-meter.report-tone-review::-webkit-progress-value{background:var(--brick)}
+.report-meter.report-tone-review::-moz-progress-bar{background:var(--brick)}
+.report-meter.report-tone-good::-webkit-progress-value{background:var(--teal)}
+.report-learners{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.report-learner{border:1px solid var(--line);border-radius:10px;padding:15px;background:var(--surface)}
+.report-learner h4{font-family:var(--display);font-size:16px;font-weight:600;margin:0 0 9px;color:var(--ink)}
+.report-learner dl{display:grid;gap:7px;margin:0 0 10px}
+.report-learner dl>div{display:flex;justify-content:space-between;gap:10px;font-size:10px}
+.report-learner dt{color:var(--muted)}
+.report-learner dd{margin:0;text-align:right;color:var(--ink);font-weight:500}
+.report-learner dd span{display:block;font-size:8px;color:var(--muted);font-weight:400;margin-top:2px}
+.report-learner details{margin:9px 0;font-size:10px;line-height:1.7;color:var(--ink-soft)}
+.report-learner summary{cursor:pointer;color:var(--teal-strong);font-weight:500}
+.report-learner details p{margin:6px 0 0;font-size:10px}
+.report-learner>.btn{font-size:9px;padding:7px 9px}
+.report-actions{position:sticky;bottom:-1px;background:var(--surface);padding:12px 0 2px;border-top:1px solid var(--line);margin-top:18px;z-index:2}
+.report-actions .btn{font-size:10px;padding:9px 12px;flex:0 1 auto}
+.report-actions .btn:first-child{background:var(--brick);border-color:var(--brick);color:#fff}
+
+/* teacher AI / insights */
+.ai-card .plan-badge{background:var(--mustard-soft);border-color:var(--mustard);color:var(--mustard-strong)}
+.ai-card h2{font-size:27px}
+.ai-card h3{font-size:20px}
+.ai-card ol,.ai-card ul{font-size:11px}
+.ai-card .sample-note{font-size:9px}
+.teacher-card .text-link{font-size:10px}
+
+@media(max-width:1000px){
+  .teacher-banner{flex-wrap:wrap;padding:24px}
+  .teacher-banner h2{font-size:26px}
+  .pricing-grid{grid-template-columns:1fr}
+  .modal:has(.teacher-report-print){width:calc(100vw - 32px)}
+}
+@media(max-width:700px){
+  .teacher-banner{padding:20px;border-radius:12px;gap:14px}
+  .teacher-banner h2{font-size:23px;margin-top:9px}
+  .teacher-banner p{font-size:10px}
+  .teacher-banner .btn{width:100%}
+  .teacher-tabs{gap:5px;padding-bottom:9px;margin-bottom:14px}
+  .teacher-tabs .chip{font-size:9px;padding:7px 9px}
+  .teacher-content .section-heading h2{font-size:20px}
+  .teacher-grid{grid-template-columns:1fr;gap:12px}
+  .teacher-card{padding:18px;border-radius:10px;margin-bottom:12px}
+  .teacher-card h2{font-size:21px}
+  .teacher-card h3{font-size:17px}
+  .teacher-card p,.teacher-card li{font-size:10px}
+  .teacher-card .btn{font-size:9px;padding:8px 10px}
+  .teacher-table{font-size:10px}
+  .teacher-table th,.teacher-table td{padding:8px}
+  .teacher-table td:first-child{min-width:110px}
+  .teacher-row{font-size:10px}
+  .plan-price{font-size:29px}
+  .modal:has(.bank-payment-layout){width:100%}
+  .bank-payment-layout{grid-template-columns:1fr}
+  .bank-qr{max-width:300px;margin:0 auto}
+  .modal:has(.teacher-report-print)>.modal-head h2{font-size:19px}
+  .report-intro h2{font-size:23px}
+  .report-overview{grid-template-columns:1fr;gap:7px}
+  .report-overview>div{padding:11px}
+  .report-overview dd{font-size:21px}
+  .report-question{gap:8px;align-items:flex-start}
+  .report-question-copy p{font-size:10px}
+  .report-question-score{min-width:66px}
+  .report-learners{grid-template-columns:1fr}
+  .report-actions .btn{flex:1 1 45%}
+  .report-section h3{font-size:18px}
+  .report-learner{padding:13px}
+  .bank-info>div{font-size:10px}
+  .bank-info dd.bank-amount{font-size:17px}
+}
+
+@media print{
+  body{background:#fff}
+  .sidebar,.topbar,.teacher-tabs,.teacher-banner,.report-actions,.modal-head,.modal-backdrop{background:#fff}
+  .sidebar,.topbar,.teacher-tabs,.teacher-banner,.report-actions,.modal-head .icon-btn{display:none!important}
+  .modal-backdrop{position:static;padding:0;background:#fff;display:block}
+  .modal,.modal:has(.teacher-report-print){width:100%;max-width:none;max-height:none;border:0;box-shadow:none;padding:0;overflow:visible}
+  .modal>.teacher-report-print{padding:0}
+  .teacher-card,.report-learner,.report-overview>div{border-color:#bbb;background:#fff;break-inside:avoid}
+  .report-question{break-inside:avoid}
+  .report-meter{border:1px solid #bbb}
+  .report-meter::-webkit-progress-value{background:#333}
+  .report-meter::-moz-progress-bar{background:#333}
+  .report-score,.report-tone-good,.report-tone-medium,.report-tone-review{color:#111}
+  .report-intro{border-color:#111}
+}

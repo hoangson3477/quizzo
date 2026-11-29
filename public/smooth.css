@@ -1,0 +1,2 @@
+/* The sidebar lives outside the smooth wrapper so it stays fixed; game screens have no sidebar. */
+body:has(.game-shell) #sidebar-root{display:none}

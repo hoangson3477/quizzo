@@ -10,12 +10,19 @@ rmSync(output, { recursive: true, force: true });
 mkdirSync(path.join(output, 'server'), { recursive: true });
 mkdirSync(path.join(output, '.openai'), { recursive: true });
 const assets = {};
-const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg':'image/svg+xml' };
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg':'image/svg+xml', '.ttf':'font/ttf' };
 function collect(folder, prefix = '') {
   for (const entry of readdirSync(folder, { withFileTypes: true })) {
     const relative = prefix + '/' + entry.name;
     if (entry.isDirectory()) collect(path.join(folder, entry.name), relative);
-    else assets[relative] = { type: types[path.extname(entry.name)] || 'text/plain', body: readFileSync(path.join(folder, entry.name), 'utf8') };
+    else {
+      const filename = path.join(folder, entry.name);
+      const ext = path.extname(entry.name).toLowerCase();
+      // Fonts are binary; read as base64 so the Worker serves the original bytes.
+      assets[relative] = ext === '.ttf'
+        ? { type: types[ext], body: readFileSync(filename).toString('base64'), encoding: 'base64' }
+        : { type: types[ext] || 'text/plain', body: readFileSync(filename, 'utf8') };
+    }
   }
 }
 collect(path.join(root, 'public'));

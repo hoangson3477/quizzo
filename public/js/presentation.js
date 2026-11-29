@@ -60,7 +60,7 @@ async function togglePresentation() {
 function updateFullscreenLabel() {
   const button = $('#fullscreen-button');
   if (button) {
-    button.textContent = document.fullscreenElement ? '↙ Thu nhỏ' : '⛶ Toàn màn hình';
+    button.textContent = document.fullscreenElement ? 'Thu nhỏ' : 'Toàn màn hình';
     button.setAttribute('aria-pressed', String(!!document.fullscreenElement));
   }
 }
@@ -82,7 +82,7 @@ async function toggleLiveSound() {
 function updateSoundLabel() {
   const button = $('#live-sound-button');
   if (button) {
-    button.textContent = sound ? '♫ Âm thanh bật' : '♪ Âm thanh tắt';
+    button.textContent = sound ? 'Âm thanh bật' : 'Âm thanh tắt';
     button.setAttribute('aria-pressed', String(sound));
   }
 }

@@ -56,7 +56,7 @@ export class TeacherService{
  async isAdmin(user){const rows=await this.rows('quizzo_teacher_admins',{email:'eq.'+user.email.toLowerCase(),select:'email',limit:'1'});return rows.length>0;}
  async state(user){
    const a=await this.account(user.id),pro=active(a),month=new Date().toISOString().slice(0,7);
-   const [orders,assignments,admin,jobs]=await Promise.all([this.rows('quizzo_billing_orders',{owner_id:'eq.'+user.id,order:'created_at.desc',limit:'20'}),this.rows('quizzo_assignments',{owner_id:'eq.'+user.id,select:'id,title,class_id,deadline,closed,created_at',order:'created_at.desc',limit:'100'}),this.isAdmin(user),this.rows('quizzo_ai_jobs',{owner_id:'eq.'+user.id,select:'kind,status,created_at',status:'neq.failed',...(pro?{created_at:'gte.'+month+'-01T00:00:00Z'}:{}),limit:'1000'})]);
+   const [orders,assignments,admin,jobs]=await Promise.all([this.rows('quizzo_billing_orders',{owner_id:'eq.'+user.id,order:'created_at.desc',limit:'20'}),this.rows('quizzo_assignments',{owner_id:'eq.'+user.id,select:'id,title,class_id,group_id,deadline,closed,created_at',order:'created_at.desc',limit:'100'}),this.isAdmin(user),this.rows('quizzo_ai_jobs',{owner_id:'eq.'+user.id,select:'kind,status,created_at',status:'neq.failed',...(pro?{created_at:'gte.'+month+'-01T00:00:00Z'}:{}),limit:'1000'})]);
    return {plan:pro?'pro':'free',proUntil:a.pro_until,version:a.version,workspace:a.workspace,orders,assignments,admin,bank:BANK,prices:PRICES,
     limits:{classes:pro?20:1,students:pro?1000:50,assignments:pro?20:1,participants:50},
     aiUsage:{generate:jobs.filter(j=>!pro||(j.kind==='generate'&&j.created_at.startsWith(month))).length,analyze:jobs.filter(j=>!pro||(j.kind==='analyze'&&j.created_at.startsWith(month))).length,limit:pro?30:3,period:pro?'month':'lifetime'}};
@@ -87,10 +87,17 @@ export class TeacherService{
  }
  async classFor(user,classId){const a=await this.account(user.id),index=a.workspace.classes.findIndex(c=>c.id===classId);if(index<0)fail('Không tìm thấy lớp.',404);if(index>0)this.requirePro(a);return a.workspace.classes[index];}
  async createAssignment(user,input,library){
-   if(!uuid(input.id))fail('Mã bài tập không hợp lệ.');const c=await this.classFor(user,input.classId);if(!c.students.length)fail('Thêm học sinh trước khi giao bài.');
+   if(!uuid(input.id))fail('Mã bài tập không hợp lệ.');
    const quiz=input.quizId?.startsWith('q_')?await library.playable(user.id,input.quizId):this.catalog.find(q=>q.id===input.quizId);
    if(!quiz)fail('Không tìm thấy quiz.',404);const q=validateQuiz(quiz),deadline=Date.parse(input.deadline);
    if(!Number.isFinite(deadline)||deadline<=Date.now()||deadline>Date.now()+365*86400000)fail('Hạn nộp cần từ hiện tại đến một năm.');
+   if(input.classIds){
+    this.requirePro(await this.account(user.id));
+    if(!Array.isArray(input.classIds)||input.classIds.length<2||input.classIds.length>20||new Set(input.classIds).size!==input.classIds.length||!input.classIds.every(uuid))fail('Chọn từ 2 đến 20 lớp khác nhau.');
+    await this.client.request('/rest/v1/rpc/quizzo_assign_group',{method:'POST',admin:true,body:{p_actor:user.id,p_group:input.id,p_classes:input.classIds,p_quiz:q,p_title:text(input.title,80)||q.title,p_deadline:new Date(deadline).toISOString()}});
+    return {groupId:input.id};
+   }
+   const c=await this.classFor(user,input.classId);if(!c.students.length)fail('Thêm học sinh trước khi giao bài.');
    return this.rpc(user.id,'assignment',{id:input.id,title:text(input.title,80)||q.title,classId:c.id,deadline:new Date(deadline).toISOString(),quiz:q,roster:c.students});
  }
  async assignment(user,assignmentId){if(!uuid(assignmentId))fail('Không tìm thấy bài.',404);const rows=await this.rows('quizzo_assignments',{id:'eq.'+assignmentId,owner_id:'eq.'+user.id,limit:'1'});if(!rows[0])fail('Không tìm thấy bài.',404);return rows[0];}
@@ -136,7 +143,7 @@ export class TeacherService{
    }else if(input.operation==='publish'){
      if(!owner&&member?.role!=='edit')fail('Bạn chỉ có quyền xem.',403);
      const quiz=input.quiz?validateQuiz(input.quiz):await library.playable(user.id,input.quizId);
-     const key=text(input.itemId,50)||id(),items=c.items.filter(i=>i.id!==key);if(items.length>=100)fail('Tối đa 100 bộ trong thư viện.');patch.items=[...items,{id:key,quiz,updatedBy:user.displayName,updatedAt:Date.now()}];
+     const key=text(input.itemId,50)||id(),bankTags=text(input.bankTags??c.items.find(i=>i.id===key)?.bankTags,120),items=c.items.filter(i=>i.id!==key);if(items.length>=100)fail('Tối đa 100 bộ trong thư viện.');patch.items=[...items,{id:key,quiz,...(bankTags&&quiz.questions.length===1?{bankTags}:{}),updatedBy:user.displayName,updatedAt:Date.now()}];
    }else fail('Thao tác không hợp lệ.');
    const rows=await this.rows('quizzo_collections',{id:'eq.'+c.id,version:'eq.'+c.version},{method:'PATCH',headers:{Prefer:'return=representation'},body:patch});if(!rows.length)fail('Thư viện vừa thay đổi.',409,'VERSION_CONFLICT');return rows[0];
  }
