@@ -1,3 +1,4 @@
+import { handleDocumentApi } from './document-api.mjs';
 import { handleTeacherApi } from './teacher-api.mjs';
 import { GameError } from './rooms.mjs';
 import { requestSession, sessionCookie } from './accounts.mjs';
@@ -20,6 +21,7 @@ async function handleApiCore(request, service, catalog, network = null, services
   const path = url.pathname;
   try {
     const { accounts, library, teacher } = services;
+    if(services.documents){const result=await handleDocumentApi(request,accounts,services.documents,json,services.rag,services.chat,services.learning,services.study);if(result)return result;}
     if(teacher){const result=await handleTeacherApi(request,teacher,library);if(result)return result;}
     const session = requestSession(request);
     if (request.method === 'GET' && path === '/api/auth/me' && accounts) return json({ user: await accounts.current(session) });

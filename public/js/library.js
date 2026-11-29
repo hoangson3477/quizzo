@@ -3,15 +3,91 @@ let authProvider='legacy',legacySource='online';
 const legacyQuizzes = read('quizzo-custom', []);
 const newQuizId = () => 'q_' + makeId().replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 
+let sessionRevision = 0;
+
+function setCurrentUser(user) {
+  sessionRevision++;
+  if (currentUser?.id !== user?.id) {
+    libraryGeneration++;
+    libraryLoading = false;
+    libraryError = '';
+    custom = [];
+    draft = null;
+    teacherState = null;
+    teacherOwner = null;
+    teacherReportOffset = 0;
+    teacherReports = [];
+    teacherCollection = null;
+    teacherReport = null;
+    if (typeof studyState !== 'undefined') studyState = null;
+    if (typeof documentLoadGeneration !== 'undefined') { documentLoadGeneration++; documentState = null; }
+    if (typeof notebookChatRead !== 'undefined') { notebookChatRead++; notebookChat = null; sharePanel = null; }
+  }
+  currentUser = user;
+}
+
+async function confirmSession() {
+  const { user } = await accountApi('/api/auth/me');
+  if (user !== null && (typeof user?.id !== 'string' || !user.id)) {
+    throw new Error('Máy chủ chưa xác nhận được tài khoản.');
+  }
+  return user;
+}
+
+async function reconcileSession(revision) {
+  if (revision !== sessionRevision) return;
+  let user;
+  try { user = await confirmSession(); }
+  catch { return; } // A temporary check failure cannot establish that the session ended.
+  if (revision !== sessionRevision || user?.id === currentUser?.id) return;
+  setCurrentUser(user);
+  closeModal();
+  if (!room && !game && !homeworkState?.active) render();
+}
+
+function quizzoLogCode(code, fallback) {
+  return typeof code === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(code) ? code : fallback;
+}
+
 async function accountApi(path, body) {
+  const started = performance.now();
+  const label = {
+    "/api/auth/login": "Login API", "/api/auth/me": "Session",
+    "/api/auth/register": "Register API", "/api/auth/logout": "Logout API",
+    "/api/library": "Library API"
+  }[path];
+  const log = (state, status, code) => {
+    if (!label) return;
+    const prefix = "[" + label + "] " + state + (code ? " - " + code : "");
+    const message = prefix + (status ? " - HTTP " + status : "") +
+      " (" + Math.round(performance.now() - started) + "ms)";
+    if (state === "Error") console.warn(message);
+    else console.info(message);
+  };
+  const revision = sessionRevision;
   const headers = { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) };
   if (currentUser) headers['X-Quizzo-User'] = currentUser.id;
   let response;
-  try { response = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(path.startsWith('/api/migration/')||path.startsWith('/api/teacher/ai/')?60000:20000) }); }
+  try { response = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout((path==='/api/documents/ask'||path==='/api/documents/learning/generate'||path==='/api/documents/study/generate'||/^\/api\/documents\/notebooks\/[^/]+\/learning\/[^/]+\/edit$/.test(path)||/^\/api\/documents\/conversations\/[^/]+\/turns$/.test(path))?58000:path.startsWith('/api/migration/')||path.startsWith('/api/teacher/ai/')?60000:20000) }); }
   catch { throw new Error('Chưa kết nối được máy chủ. Nội dung đang soạn vẫn được giữ trên thiết bị này.'); }
   let data;
-  try { data = await response.json(); } catch { throw new Error('Máy chủ trả về dữ liệu không hợp lệ.'); }
-  if (!response.ok) { const error = new Error(data.error || 'Chưa thực hiện được thao tác.'); error.status = response.status; error.code = data.code; throw error; }
+  try { data = await response.json(); } catch { log("Error", response.status, "INVALID_JSON"); throw new Error('Máy chủ trả về dữ liệu không hợp lệ.'); }
+  if (!response.ok) {
+    const error = new Error(data.error || data.message || 'Chưa thực hiện được thao tác.');
+    error.status = response.status;
+    error.code = data.code;
+    log("Error", response.status, quizzoLogCode(error.code, "HTTP_ERROR"));
+    if (currentUser && !path.startsWith('/api/auth/') &&
+        (response.status === 401 || error.code === 'ACCOUNT_CHANGED')) {
+      await reconcileSession(revision);
+    }
+    throw error;
+  }
+  if (path === "/api/auth/me" && data.user === null) {
+    log("Guest", response.status, "NO_ACTIVE_SESSION");
+  } else {
+    log("Success", response.status);
+  }
   return data;
 }
 
@@ -26,7 +102,6 @@ async function refreshLibrary(show = false) {
   } catch (error) {
     if (generation === libraryGeneration) {
       libraryError = error.message;
-      if (error.status === 401 || error.code === 'ACCOUNT_CHANGED') { currentUser = null; custom = []; }
     }
   } finally {
     if (generation === libraryGeneration) { libraryLoading = false; if (page === 'library' && !$('#editor-form')) render(); }
@@ -49,12 +124,27 @@ async function submitAuth() {
   const form = $('#auth-form'), button = form.querySelector('button[type="submit"]');
   if (button.disabled) return;
   const register = form.dataset.register === 'true';
+  if (!register) console.info('[Login] Click');
   button.disabled = true; button.textContent = 'Đang kết nối…';
   try {
     const result = await accountApi('/api/auth/' + (register ? 'register' : 'login'), { ...(authProvider==='supabase'?{email:$('#auth-email').value}:{username:$('#auth-username').value}), password: $('#auth-password').value, ...(register ? { displayName: $('#auth-name').value } : {}) });
     if(result.confirmationRequired){$('#auth-error').textContent='Kiểm tra email để xác nhận tài khoản (nếu email đã đăng ký, hãy đăng nhập). Xác nhận xong quay lại trang này đăng nhập.';return;}
-    currentUser = result.user; custom = []; closeModal(); page = 'library'; libraryFilter = 'all'; search = '';
-    await refreshLibrary(true); toast('Đã đăng nhập. Thư viện riêng của bạn đã sẵn sàng.');
+    const user = await confirmSession();
+    if (!user || user.id !== result.user?.id) {
+      console.warn("[Login] Error - " + (user ? "SESSION_ACCOUNT_MISMATCH" : "SESSION_NOT_CONFIRMED"));
+      throw new Error('Chưa xác nhận được phiên đăng nhập. Hãy thử đăng nhập lại.');
+    }
+    setCurrentUser(user);
+    closeModal();
+    render();
+    toast('Đã đăng nhập.');
+    if (page === 'teacher') {
+      try { await loadTeacher(); }
+      catch (error) { toast(error.message); }
+    }
+    if (page === 'documents') await loadDocuments();
+    if (page === 'study') await loadStudy();
+    await refreshLibrary(true);
   } catch (error) { if ($('#auth-error')) $('#auth-error').textContent = error.message; }
   finally { if (button.isConnected) { button.disabled = false; button.textContent = register ? 'Tạo tài khoản' : 'Đăng nhập'; } }
 }
@@ -65,8 +155,14 @@ function accountPanel() {
 }
 
 async function logoutAccount() {
-  await accountApi('/api/auth/logout', {});
-  libraryGeneration++; currentUser = null; custom = []; draft = null; closeModal(); page = 'library'; render(); toast('Đã đăng xuất. Dữ liệu trên máy chủ vẫn được giữ.');
+  try { await accountApi('/api/auth/logout', {}); }
+  catch (error) {
+    if (await confirmSession() !== null) throw error;
+  }
+  setCurrentUser(null);
+  closeModal();
+  render();
+  toast('Đã đăng xuất. Dữ liệu trên máy chủ vẫn được giữ.');
 }
 
 function libraryPage() {

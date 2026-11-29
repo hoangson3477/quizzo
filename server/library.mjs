@@ -25,7 +25,9 @@ export function validateDocument(input) {
 }
 
 export function present(row, questions) {
-  return { id: row.id, title: row.title, desc: row.description, category: row.category, status: row.status,
+  const learning = /^learning:([a-f0-9-]{36}):([a-f0-9-]{36})$/.exec(row.origin_key || '');
+  return { ...(learning ? { learningOrigin:{ notebookId:learning[1], artifactId:learning[2] } } : {}),
+    id: row.id, title: row.title, desc: row.description, category: row.category, status: row.status,
     version: row.version, createdAt: row.created_at, updatedAt: row.updated_at, deletedAt: row.deleted_at,
     questions, questionCount: row.question_count ?? questions.length, serverStored: true,
     label: row.status === 'ready' ? 'SẴN SÀNG CHƠI' : 'BẢN NHÁP', theme: 'custom', emoji: '✨', author: 'Bạn', avatar: '🧑🏻‍🚀' };

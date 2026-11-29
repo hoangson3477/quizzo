@@ -19,7 +19,15 @@ export async function handleTeacherApi(request,teacher,library){
   // Shared server-side rate limiter protects the private pupil codes as well.
   if(request.method==='POST')await teacher.client.request('/rest/v1/rpc/quizzo_homework_rate',{method:'POST',admin:true,body:{p_key:(request.headers.get('cf-connecting-ip')||'edge')+':'+homework[1]}});
   if(request.method==='GET'&&!homework[2])return json(await teacher.homeworkInfo(homework[1]));
-  if(request.method==='POST'&&homework[2])return json(await teacher.homework(body,homework[1],homework[2]==='submit'));
+  if(request.method==='POST'&&homework[2]){
+    let studyActor=null;
+    if(homework[2]==='submit' && body.trackStudy===true){
+      const user=await teacher.accounts.require(requestSession(request));
+      if(request.headers.get('x-quizzo-user') && request.headers.get('x-quizzo-user')!==user.id)fail('Tài khoản đã thay đổi.',409);
+      studyActor=user.id;
+    }
+    return json(await teacher.homework(body,homework[1],homework[2]==='submit',studyActor));
+  }
   return json({error:'Không có đường dẫn.'},404);
  }
  const user=await teacher.accounts.require(requestSession(request));

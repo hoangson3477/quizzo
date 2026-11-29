@@ -91,6 +91,10 @@ export class TeacherService{
    const quiz=input.quizId?.startsWith('q_')?await library.playable(user.id,input.quizId):this.catalog.find(q=>q.id===input.quizId);
    if(!quiz)fail('Không tìm thấy quiz.',404);const q=validateQuiz(quiz),deadline=Date.parse(input.deadline);
    if(!Number.isFinite(deadline)||deadline<=Date.now()||deadline>Date.now()+365*86400000)fail('Hạn nộp cần từ hiện tại đến một năm.');
+   if (input.studyTopic !== undefined) {
+     if (typeof input.studyTopic !== 'string' || input.studyTopic.length>100) fail('Chủ đề tối đa 100 ký tự.');
+     if (input.studyTopic.trim()) q.studyTopic=input.studyTopic.normalize('NFC').trim();
+   }
    if(input.classIds){
     this.requirePro(await this.account(user.id));
     if(!Array.isArray(input.classIds)||input.classIds.length<2||input.classIds.length>20||new Set(input.classIds).size!==input.classIds.length||!input.classIds.every(uuid))fail('Chọn từ 2 đến 20 lớp khác nhau.');
@@ -103,14 +107,14 @@ export class TeacherService{
  async assignment(user,assignmentId){if(!uuid(assignmentId))fail('Không tìm thấy bài.',404);const rows=await this.rows('quizzo_assignments',{id:'eq.'+assignmentId,owner_id:'eq.'+user.id,limit:'1'});if(!rows[0])fail('Không tìm thấy bài.',404);return rows[0];}
  async publicAssignment(assignmentId){if(!uuid(assignmentId))fail('Không tìm thấy bài.',404);const rows=await this.rows('quizzo_assignments',{id:'eq.'+assignmentId,limit:'1'});if(!rows[0])fail('Không tìm thấy bài.',404);const a=rows[0];if(!active(await this.account(a.owner_id))){const open=await this.rows('quizzo_assignments',{owner_id:'eq.'+a.owner_id,closed:'eq.false',deadline:'gt.'+new Date().toISOString(),select:'id',order:'created_at.asc,id.asc',limit:'1'});if(open[0]&&open[0].id!==a.id)a.closed=true;}return a;}
  async homeworkInfo(assignmentId){const a=await this.publicAssignment(assignmentId);return {id:a.id,title:a.title,deadline:a.deadline,closed:a.closed||Date.parse(a.deadline)<=Date.now(),total:a.quiz.questions.length};}
- async homework(input,assignmentId,submit=false){
+ async homework(input,assignmentId,submit=false,studyActor=null){
    const a=await this.publicAssignment(assignmentId);if(a.closed||Date.parse(a.deadline)<=Date.now())fail('Bài tập đã đóng hoặc quá hạn.',409);
    const code=text(input.code,20).toUpperCase(),student=a.roster.find(s=>s.code===code);if(!student)fail('Mã học sinh không đúng.',403);
    const previous=await this.rows('quizzo_submissions',{assignment_id:'eq.'+assignmentId,student_id:'eq.'+student.id,limit:'1'});
    if(previous[0])return {submitted:true,result:this.homeworkResult(a,previous[0].payload),student:student.name};
    if(!submit)return {submitted:false,title:a.title,student:student.name,questions:a.quiz.questions.map(q=>publicQuestion(q)),deadline:a.deadline};
    const result={...scoreHomework(a.quiz,input.answers),name:student.name,studentId:student.id,submittedAt:Date.now()};
-   const stored=await this.client.request('/rest/v1/rpc/quizzo_homework_submit',{method:'POST',admin:true,body:{p_assignment:assignmentId,p_student:student.id,p_payload:result}});
+   const stored=await this.client.request('/rest/v1/rpc/'+(studyActor?'quizzo_study_submit':'quizzo_homework_submit'),{method:'POST',admin:true,body:{...(studyActor?{p_actor:studyActor}:{}),p_assignment:assignmentId,p_student:student.id,p_payload:result}});
    return {submitted:true,result:this.homeworkResult(a,stored),student:student.name};
  }
  homeworkResult(a,r){return {...r,review:r.review.map((v,i)=>({...v,text:a.quiz.questions[i].text,correctLabel:answerLabel(a.quiz.questions[i])}))};}
