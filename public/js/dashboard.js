@@ -29,9 +29,12 @@ function sidebar() {
         <label class="uv-tab-label" for="uv-nav-reports">${icon('chart')}Sổ điểm</label>
         <input type="radio" name="uv-sidebar-nav" id="uv-nav-teacher" class="uv-tab" value="teacher-open" ${page === 'teacher' ? 'checked' : ''} data-action="teacher-open" />
         <label class="uv-tab-label" for="uv-nav-teacher">${icon('users')}Bàn giáo viên</label>
+        ${currentUser && authProvider === 'supabase' ? [
+          ['documents', 'book', 'Tài liệu'], ['study', 'chart', 'Tiến độ học tập']
+        ].map(([id,symbol,label]) => `<input type="radio" name="uv-sidebar-nav" id="uv-nav-${id}" class="uv-tab" value="${id}" ${page === id ? 'checked' : ''} data-action="nav" data-id="${id}" />
+          <label class="uv-tab-label" for="uv-nav-${id}">${icon(symbol)}${label}</label>`).join('') : ''}
         <div class="uv-tab-indicator"></div>
       </div>
-    ${currentUser&&authProvider==='supabase'?`<button class="nav-item" data-action="nav" data-id="documents">${icon('book')}Tài liệu</button><button class="nav-item" data-action="nav" data-id="study">${icon('chart')}Tiến độ học tập</button>`:''}
     </nav>
     <div class="sidebar-bottom"><div class="upgrade"><h4>Ý tưởng hay, quiz chất</h4><p>Biến kiến thức của bạn thành<br>cuộc vui cho tất cả mọi người.</p><button data-action="create">Tạo quiz của bạn ${icon('arrow')}</button></div>
       <button class="nav-item" data-action="help">${icon('help')}Hướng dẫn</button>
