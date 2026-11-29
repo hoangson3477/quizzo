@@ -1,23 +1,26 @@
 async function handleAction(button) {
   if(draftSaving && $('#editor-form'))return;
-  const action = button.dataset.action, id = button.dataset.id;
+  const action = button?.dataset?.action || button?.action;
+  const id = button?.dataset?.id || button?.id;
   if(action.startsWith('teacher-'))return teacherAction(action,button);
   switch (action) {
     case 'close': if ($('#editor-form')) { collectDraft(); backupDraft(); } closeModal(); break;
     case 'home': if (room || game?.selected === null) askExit(); else await leave(); break;
     case 'exit': askExit(); break;
     case 'confirm-exit': case 'leave-closed': await leave(); break;
-    case 'nav': page = id; category = 'Tất cả'; search = ''; render(); if(id==='library') await refreshLibrary(true); break;
+    case 'nav': page = id; category = 'Tất cả'; search = ''; render(); if (window.quizzoSmooth) window.quizzoSmooth.scrollTo(0, false); else if (window.scrollTo) window.scrollTo(0, 0); if(id==='library') await refreshLibrary(true); break;
     case 'detail': detail(id); break;
     case 'save':
       saved = saved.includes(id) ? saved.filter(value => value !== id) : [...saved, id];
       write('quizzo-saved', saved); render(); toast(saved.includes(id) ? 'Đã thêm vào thư viện' : 'Đã bỏ lưu bộ quiz'); break;
     case 'category':
       category = id;
-      document.querySelectorAll('.chip').forEach(chip => chip.classList.toggle('active', chip.dataset.id === id));
       renderCards(); break;
     case 'view-all':
-      page = 'discover'; category = 'Tất cả'; render(); $('#quiz-grid').scrollIntoView({ behavior: 'smooth', block: 'center' }); break;
+      page = 'discover'; category = 'Tất cả'; render();
+      if (window.quizzoSmooth) window.quizzoSmooth.scrollTo('#quiz-grid', true);
+      else $('#quiz-grid').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      break;
     case 'random': detail(quizzes[Math.floor(Math.random() * quizzes.length)]?.id); break;
     case 'play': await startGame(id); break;
     case 'answer': answer(Number(id)); break;
@@ -35,7 +38,7 @@ async function handleAction(button) {
       if (game.index < game.quiz.questions.length) showQuestion(); else finish();
       break;
     case 'sound':
-      sound = !sound; button.textContent = sound ? '♫ Âm thanh bật' : '♪ Âm thanh tắt'; beep(true); break;
+      sound = !sound; button.textContent = sound ? 'Âm thanh bật' : 'Âm thanh tắt'; beep(true); break;
     case 'create': await createQuiz(); break;
     case 'edit': closeModal(); await createQuiz(id); break;
     case 'login': authDialog(); break;
@@ -121,7 +124,7 @@ document.addEventListener('input', event => {
   if(['pin-answer-x','pin-answer-y'].includes(event.target.id)){
     answerDraft[event.target.id.endsWith('x')?'x':'y']=Math.max(0,Math.min(100,Number(event.target.value)))/100;answerDraft.pinSet=true;
     const controls=$('#answer-controls'),surface=controls.querySelector('.pin-surface');let marker=surface.querySelector('.pin-marker');
-    if(!marker){marker=document.createElement('span');marker.className='pin-marker';marker.textContent='📍';surface.append(marker);}
+    if(!marker){marker=document.createElement('span');marker.className='pin-marker';marker.textContent='';surface.append(marker);}
     marker.style.left=answerDraft.x*100+'%';marker.style.top=answerDraft.y*100+'%';controls.querySelector('[data-action="submit-answer"]').disabled=false;
   }
   if(event.target.id==='hack-target')arcadeTarget=event.target.value;
@@ -211,6 +214,8 @@ document.addEventListener('click',event=>{
 });
 
 document.addEventListener('change',async event=>{
+  const radio = event.target.closest('.uv-tab');
+  if(radio){ try{await handleAction({dataset:{action:radio.dataset.action,id:radio.dataset.id}})}catch(e){toast(e.message||'Có lỗi xảy ra. Hãy thử lại.');} return; }
   if(event.target.id==='library-sort'){librarySort=event.target.value;$('#library-grid').innerHTML=libraryCards();}
   if(event.target.id==='quiz-import-file'){
     try{await importQuizFile(event.target.files[0]);}catch(error){toast(error.message);}finally{event.target.value='';}

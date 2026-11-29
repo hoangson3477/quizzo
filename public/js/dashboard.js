@@ -44,13 +44,13 @@ function hero() {
     <h2>Một bàn chơi.<br><span>Cả lớp cùng hào hứng.</span></h2>
     <p>Mở phòng trên máy tính, tham gia bằng điện thoại. Sẵn sàng cho một thử thách cùng nhau?</p>
     <button class="btn" data-action="random">Khám phá ngay ${icon('arrow')}</button></div>
-    <div class="table-preview" aria-hidden="true"><div class="table-head"><span>Bàn 04</span><span>Vòng 3 / 5</span></div>
+    <div class="table-preview" aria-hidden="true" data-speed="clamp(0.86)"><div class="table-head"><span>Bàn 04</span><span>Vòng 3 / 5</span></div>
       <div class="board-track">
         <span class="board-space is-start">1</span><span class="board-space">2</span><span class="board-space is-teal">3</span>
         <span class="board-space is-brick">4</span><span class="board-space is-mustard">5</span><span class="board-space">6</span>
         <span class="board-token">4</span>
       </div>
-      <div class="table-card-stack"><div class="table-card back"></div>
+      <div class="table-card-stack" data-lag="0.35"><div class="table-card back"></div>
         <div class="table-card">
           <div class="table-card-top"><span>Câu 3 / 5</span><span>◆</span></div>
           <p>Hành tinh nào được gọi là “hành tinh đỏ”?</p>
@@ -63,7 +63,7 @@ function hero() {
         <div class="score-chip"><i class="token"></i><span>Bàn 04<strong>—</strong></span></div>
       </div>
     </div>
-    </section><section class="join-card"><div class="join-card-top"><span class="join-icon">${icon('users')}</span><span class="seat-label">Bàn trống</span></div>
+    </section><section class="join-card" data-lag="0.18"><div class="join-card-top"><span class="join-icon">${icon('users')}</span><span class="seat-label">Bàn trống</span></div>
     <h3>Ngồi vào bàn</h3>
     <p>Nhập mã PIN để bước vào cuộc chơi cùng mọi người.</p>
     <form class="pin-row" id="pin-form"><input id="home-pin" aria-label="Mã PIN phòng" placeholder="000 000" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" required></form>
@@ -88,13 +88,15 @@ function render() {
   rememberUvIndicators(); // the tab indicators are rebuilt below; remember where they are so they can slide
   const library = page === 'library', reports = page === 'reports';
   const title = page==='teacher'?'Bàn giáo viên':library ? 'Bộ bài của tôi' : reports ? 'Sổ điểm' : page === 'discover' ? 'Kho quiz' : 'Sảnh chơi';
-  app.innerHTML = `<div class="app-shell">${sidebar()}<main class="main">
+  const sidebarRoot = $('#sidebar-root');
+  if (sidebarRoot) sidebarRoot.innerHTML = sidebar();
+  app.innerHTML = `<div class="app-shell"><main class="main">
     <header class="topbar"><div class="breadcrumb">Sảnh chơi <span>›</span><strong>${title}</strong></div>
       <div class="mobile-brand">${brand()}</div><div class="top-actions"><button class="btn secondary" data-action="join">${icon('users')}Tham gia trò chơi</button><button class="btn" data-action="create">${icon('plus')}Tạo quiz</button><button class="icon-btn" data-action="notifications" aria-label="Thông báo">${icon('bell')}<i class="notification-dot"></i></button></div>
     </header>
     <div class="content"><div class="welcome"><div>
-      <h1>${library ? 'Bộ bài của bạn' : reports ? 'Sổ điểm của bạn' : 'Bàn chơi đã sẵn sàng'}</h1>
-      <p>${library ? 'Những bộ quiz bạn đã tạo và lưu.' : reports ? 'Nhìn lại hành trình khám phá kiến thức của bạn.' : 'Một chút tò mò, một chút thử thách, thật nhiều niềm vui.'}</p></div>
+      <h1>${page==='teacher' ? 'Không gian giáo viên' : library ? 'Bộ bài của bạn' : reports ? 'Sổ điểm của bạn' : 'Bàn chơi đã sẵn sàng'}</h1>
+      <p>${page==='teacher' ? 'Quản lý lớp, giao bài và theo dõi tiến bộ của học sinh.' : library ? 'Những bộ quiz bạn đã tạo và lưu.' : reports ? 'Nhìn lại hành trình khám phá kiến thức của bạn.' : 'Một chút tò mò, một chút thử thách, thật nhiều niềm vui.'}</p></div>
       <span class="date">${icon('calendar')}${new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'long' }).format(new Date())}</span></div>
       ${page==='teacher'?teacherPage():reports ? renderReports() : library ? libraryPage() : `
         ${library ? '' : hero()}
@@ -111,6 +113,7 @@ ${['Tất cả', 'Khoa học', 'Văn hóa', 'Công nghệ', 'Toán học'].map(v
     </div></main></div>`;
   if (!reports && !library && page!=='teacher') renderCards();
   initUvTabGroups();
+  window.quizzoScroll?.sync({ reveal: true }); // dựng lại hiệu ứng cuộn + refresh ScrollTrigger sau khi DOM đổi
 }
 
 function renderCards() {
@@ -119,6 +122,7 @@ function renderCards() {
   items = items.filter(quiz => (category === 'Tất cả' || quiz.category === category) && normalize(quiz.title).includes(normalize(search)));
   if (page === 'home' && category === 'Tất cả' && !search) items = items.slice(0, 4);
   $('#quiz-grid').innerHTML = items.length ? items.map(card).join('') : '<div class="empty">Chưa tìm thấy bộ quiz nào. Hãy thử chủ đề khác hoặc tạo bộ quiz của bạn.</div>';
+  window.quizzoScroll?.refresh(); // lọc/tìm kiếm đổi chiều cao trang
 }
 
 function renderReports() {

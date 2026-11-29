@@ -25,6 +25,14 @@ export async function handleTeacherApi(request,teacher,library){
  const user=await teacher.accounts.require(requestSession(request));
  if(request.headers.get('x-quizzo-user')&&request.headers.get('x-quizzo-user')!==user.id)fail('Tài khoản đã thay đổi. Tải lại trang.',409,'ACCOUNT_CHANGED');
  if(path==='/api/teacher'&&request.method==='GET')return json(await teacher.state(user));
+ if(path==='/api/teacher/pdf-upload'&&request.method==='POST'){
+  teacher.requirePro(await teacher.account(user.id));
+  const client=teacher.client,object='quizzo-slides/'+crypto.randomUUID()+'.pdf';
+  const response=await client.fetcher(client.url+'/storage/v1/object/upload/sign/'+object,{method:'POST',headers:{apikey:client.secretKey,...(client.secretKey.startsWith('eyJ')?{Authorization:'Bearer '+client.secretKey}:{}),'Content-Type':'application/json'},body:'{}'});
+  if(!response.ok)fail('Chưa tạo được nơi lưu PDF.',503);
+  const {url}=await response.json();
+  return json({upload:client.url+'/storage/v1'+url,document:client.url+'/storage/v1/object/public/'+object});
+ }
  if(path==='/api/teacher/workspace'&&request.method==='POST')return json(await teacher.saveWorkspace(user,body));
  if(path==='/api/teacher/orders'&&request.method==='POST'){
    if(!Object.hasOwn(PRICES,body.period))fail('Chọn tháng hoặc năm.');return json(await teacher.rpc(user.id,'order',{id:crypto.randomUUID(),period:body.period}),201);
@@ -35,6 +43,16 @@ export async function handleTeacherApi(request,teacher,library){
   if(request.method==='POST'){if(typeof body.transferReference!=='string'||body.transferReference.length>100)fail('Mã giao dịch chưa hợp lệ.');return json(await teacher.rpc(user.id,'review-order',{...body,transferReference:body.transferReference.normalize('NFKC').trim().toUpperCase()}));}
  }
  if(path==='/api/teacher/assignments'&&request.method==='POST')return json(await teacher.createAssignment(user,body,library),201);
+ if(path==='/api/teacher/group-report'&&request.method==='POST'){
+  teacher.requirePro(await teacher.account(user.id));
+  if(!/^[a-f0-9-]{36}$/i.test(body.id))fail('Mã nhóm không hợp lệ.');
+  const items=await teacher.rows('quizzo_assignments',{owner_id:'eq.'+user.id,group_id:'eq.'+body.id,select:'id,class_id',order:'class_id.asc'});
+  if(!items.length)fail('Không tìm thấy bài tập.',404);
+  return json(await Promise.all(items.map(async item=>{
+   const r=await teacher.assignmentReport(user,item.id);
+   return {classId:item.class_id,title:r.title,questions:r.questions.map(({text,graded,attempts,correct})=>({text,graded,attempts,correct}))};
+  })));
+ }
  const assignment=path.match(/^\/api\/teacher\/assignments\/([a-f\d-]{36})(?:\/(close))?$/);
  if(assignment){
   if(request.method==='GET'){const r=await teacher.assignmentReport(user,assignment[1]);const a=await teacher.account(user.id);if(!(Date.parse(a.pro_until)>Date.now()))r.players=r.players.map(({results,...p})=>p);return json(r);}

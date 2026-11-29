@@ -30,7 +30,7 @@ const services = db?{accounts:new AccountService(contentDb),library:new LibraryS
 const addresses = Object.values(os.networkInterfaces()).flat()
   .filter(a => a && a.family === 'IPv4' && !a.internal)
   .map(a => `http://${a.address}:${port}`);
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ttf': 'font/ttf' };
 
 const server = http.createServer(async (incoming, outgoing) => {
   try {

@@ -1,6 +1,7 @@
 // One ruleset for the browser, Node and Supabase Edge.
 (() => {
   const labels = { single:'Trắc nghiệm', true_false:'Đúng / Sai', multiple:'Chọn nhiều', short_answer:'Gõ đáp án', puzzle:'Sắp xếp thứ tự', slider:'Ước lượng số', pin:'Chọn vị trí trên ảnh', poll:'Bình chọn', word_cloud:'Đám mây từ', slide:'Slide nội dung' };
+  const validPdfPage=value=>typeof value==='string'&&/^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/quizzo-slides\/[a-f0-9-]{36}\.pdf#page=(?:[1-9]|[12]\d|30)$/.test(value);
   const typeOf = q => q.type ?? 'single';
   const isGraded = q => !['poll','word_cloud','slide'].includes(typeOf(q));
   const normalizeText = v => v.normalize('NFC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('vi-VN');
@@ -16,7 +17,14 @@
     if(!Number.isInteger(duration)||duration<5||duration>120)fail('Thời gian phải từ 5 đến 120 giây.');
     if(image){try{const url=new URL(image);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error();}catch{fail('Địa chỉ ảnh phải là http hoặc https hợp lệ.');}}
     const result={type,text,duration,image,explanation};
-    if(type==='slide')return {...result,answers:[],body:string(q.body,2000,'Nội dung slide')};
+    if(type==='slide'){
+      const slide={...result,answers:[],body:string(q.body,2000,'Nội dung slide')};
+      if(q.pdfPage){
+        if(!validPdfPage(q.pdfPage))fail('Trang PDF không hợp lệ.');
+        slide.pdfPage=q.pdfPage;
+      }
+      return slide;
+    }
     if(type==='word_cloud')return {...result,answers:[]};
     if(type==='slider'){
       const min=q.min??0,max=q.max??100,step=q.step??1,target=q.target??50,tolerance=q.tolerance??0;
@@ -88,9 +96,9 @@
   }
   function publicQuestion(q,revealed=false){
     const base={type:typeOf(q),text:q.text,answers:q.answers,image:q.image,duration:q.duration};
-    for(const key of ['min','max','step','unit','body'])if(q[key]!==undefined)base[key]=q[key];
+    for(const key of ['min','max','step','unit','body','pdfPage'])if(q[key]!==undefined)base[key]=q[key];
     if(revealed){for(const key of ['correct','correctAnswers','acceptedAnswers','correctOrder','target','tolerance','explanation'])if(q[key]!==undefined)base[key]=q[key];base.correctLabel=answerLabel(q);}
     return base;
   }
-  globalThis.QuizzoQuestions=Object.freeze({labels,typeOf,isGraded,normalizeText,normalizeQuestion,submission,isCorrect,correctIndices,answerLabel,publicQuestion});
+  globalThis.QuizzoQuestions=Object.freeze({labels,validPdfPage,typeOf,isGraded,normalizeText,normalizeQuestion,submission,isCorrect,correctIndices,answerLabel,publicQuestion});
 })();

@@ -866,15 +866,34 @@ svg { width: 20px; height: 20px; vertical-align: middle; fill: none; stroke: cur
 .quiz-owner-actions button:hover { border-color: var(--accent); color: var(--accent); }
 
 /* ---------- Activity + tip ---------- */
-.bottom-row { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 24px; margin-top: 36px; }
+.bottom-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: stretch;
+  gap: 24px;
+  margin-top: 36px;
+}
+.bottom-row > section { display: flex; flex-direction: column; min-width: 0; }
 .bottom-row .section-heading { margin-top: 0; }
-.activity-card, .tip-card {
+.bottom-row :is(.activity-card, .tip-card) {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
   border: 1px solid var(--hairline);
   border-radius: var(--surface-corner);
   padding: 20px;
   background: var(--ground);
 }
-.activity-card { border-left: 3px solid var(--accent); }
+.bottom-row :is(.activity-card, .tip-card)::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--accent);
+}
 .activity { display: flex; align-items: center; gap: 14px; }
 .activity-icon {
   width: 44px;
@@ -891,16 +910,17 @@ svg { width: 20px; height: 20px; vertical-align: middle; fill: none; stroke: cur
 .activity strong { font-size: 14px; font-weight: 600; display: block; color: var(--primary-text); }
 .activity p { font-size: 12px; color: var(--secondary-text); margin: 6px 0 0; line-height: 1.6; }
 .activity .btn { margin-left: auto; flex: none; }
-.empty-activity { font-size: 13px; color: var(--secondary-text); line-height: 1.7; }
-.tip-card {
-  border-left: 3px solid var(--accent);
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
+.activity-card .activity { width: 100%; min-width: 0; }
+.activity-card .activity > div { min-width: 0; overflow-wrap: anywhere; }
+.bottom-row .empty-activity,
+.bottom-row .tip-card p { font-size: 12px; line-height: 1.6; color: var(--secondary-text); margin: 0; }
+.bottom-row .empty-activity::first-line,
+.bottom-row .activity strong,
+.bottom-row .tip-card h4 { font-size: 14px; font-weight: 600; line-height: 1.6; color: var(--primary-text); }
+.bottom-row .tip-card h4 { margin: 0 0 6px; }
 .tip-card .bulb {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--control-corner);
   background: rgba(46, 91, 255, 0.1);
   border: 1px solid var(--accent);
@@ -909,9 +929,7 @@ svg { width: 20px; height: 20px; vertical-align: middle; fill: none; stroke: cur
   place-items: center;
   flex: none;
 }
-.tip-card .bulb svg { width: 18px; height: 18px; }
-.tip-card h4 { font-size: 16px; font-weight: 500; margin: 0 0 6px; color: var(--primary-text); }
-.tip-card p { font-size: 12px; line-height: 1.65; color: var(--secondary-text); margin: 0; }
+.tip-card .bulb svg { width: 20px; height: 20px; }
 .footer {
   display: flex;
   justify-content: space-between;
@@ -1012,6 +1030,87 @@ svg { width: 20px; height: 20px; vertical-align: middle; fill: none; stroke: cur
   margin-top: 12px;
 }
 .error { font-size: 11px; color: #dc2626; margin: 10px 0; }
+.editor-top,
+.editor-top > div:last-child {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.editor-top {
+  justify-content: space-between;
+  position: relative;
+  padding-right: 48px;
+}
+.editor-top .icon-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.editor-note {
+  margin: 14px 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--secondary-text);
+  overflow-wrap: anywhere;
+}
+.editor-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.question-outline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  gap: 8px;
+}
+.question-outline > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.question-outline small { color: var(--muted-text); }
+.question-outline > .btn { justify-self: start; }
+.outline-item,
+.question-type-picker button {
+  border: 1px solid var(--hairline);
+  border-radius: var(--surface-corner);
+  padding: 8px 10px;
+  background: var(--surface);
+  color: var(--primary-text);
+  text-align: left;
+}
+.outline-item:hover,
+.outline-item.active,
+.question-type-picker button:hover { border-color: var(--accent); }
+.outline-item {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.outline-item > span {
+  display: grid;
+  place-items: center;
+  height: 26px;
+  border-radius: var(--control-corner);
+  background: var(--ground);
+  color: var(--secondary-text);
+}
+.outline-item > div > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.outline-item small { display: block; margin-top: 3px; }
+.question-type-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.question-type-picker button { display: grid; gap: 4px; align-content: start; }
+@media (max-width: 480px) {
+  .question-type-picker { grid-template-columns: minmax(0, 1fr); }
+}
 .answer-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .question-editor {
   padding: 16px;
@@ -3298,6 +3397,7 @@ svg { width: 20px; height: 20px; vertical-align: middle; fill: none; stroke: cur
     margin-top: 26px;
   }
   .activity { flex-wrap: wrap; }
+  .bottom-row .activity > div { flex: 1; }
   .activity .btn {
     margin-left: 0;
     width: 100%;
@@ -3390,3 +3490,183 @@ svg { width: 20px; height: 20px; vertical-align: middle; fill: none; stroke: cur
 
 /* Sidebar hides on game screens (kept from smooth.css) */
 body:has(.game-shell) #sidebar-root { display: none; }
+
+/* ============================================================
+   Quizzo v2 — scroll, sidebar, dashboard, Teacher Pro
+   Giữ nguyên token: nền trắng, nhấn #2e5bff, nút pill, bo 8px, không gradient.
+   ============================================================ */
+
+/* ---------- Smooth scroll (GSAP ScrollSmoother) ---------- */
+html.is-smooth { scroll-behavior: auto; }   /* ScrollSmoother tự quản lý chuyển động cuộn */
+#scroll-progress {
+  position: fixed; top: 0; left: 272px; right: 0; height: 2px; z-index: 30;
+  background: var(--accent); transform: scaleX(0); transform-origin: left center;
+  opacity: 0; transition: opacity .25s; pointer-events: none;
+}
+#scroll-progress.on { opacity: 1; }
+body:has(.game-shell) #scroll-progress { display: none; }
+
+/* ---------- Sidebar ---------- */
+.sidebar-bottom { padding-top: 14px; border-top: 1px solid var(--hairline); }
+.uv-tab-group--vertical .uv-tab:not(:checked) + .uv-tab-label:hover { background: rgba(20,19,20,0.04); }
+.uv-tab-group--vertical .uv-tab:focus-visible + .uv-tab-label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.uv-tab-label .count {
+  margin-left: auto; min-width: 22px; padding: 2px 8px; border-radius: var(--control-corner);
+  background: var(--primary-text); color: var(--inverse-text);
+  font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums;
+}
+.uv-tab:checked + .uv-tab-label .count { background: var(--inverse-text); color: var(--accent); }
+.uv-tab-group--vertical .uv-tab-label svg { width: 18px; height: 18px; flex: none; }
+.uv-tab-group--vertical .uv-tab-label { transition: color 150ms, background 150ms; }
+.profile:focus-visible, .quiz-card:focus-visible, [role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Dashboard ---------- */
+.quiz-card { transition: border-color .15s, box-shadow .25s, transform .3s cubic-bezier(.2,.8,.2,1); }
+.quiz-card:hover, .quiz-card:focus-visible { transform: translateY(-3px); }
+/* Keep .art as a grid item: overriding display here breaks the emoji optical centering. */
+.quiz-card .cover .art { transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+.quiz-card:hover .cover .art { transform: scale(1.08) rotate(-3deg); }
+.modal-backdrop { animation: qz-fade .18s ease-out; }
+.modal { animation: qz-rise .24s cubic-bezier(.2,.8,.2,1); }
+@keyframes qz-fade { from { opacity: 0; } }
+@keyframes qz-rise { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+
+/* ---------- Teacher Pro ---------- */
+.teacher-banner {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 36px; align-items: center;
+  padding: 34px; margin-bottom: 26px;
+}
+.teacher-banner-main .btn { margin-top: 20px; }
+.teacher-banner h2 { font-size: 34px; margin: 14px 0 10px; }
+.teacher-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.teacher-stats > div {
+  background: var(--ground); border: 1px solid var(--hairline); border-radius: var(--surface-corner);
+  padding: 16px 16px 14px; min-width: 0;
+}
+.teacher-stats > div:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 12px; }
+.teacher-stats > div:first-child .teacher-meter { grid-column: 1 / -1; }
+.teacher-stats dt { font-size: 12px; font-weight: 500; color: var(--muted-text); margin: 0; }
+.teacher-stats dd { margin: 4px 0 0; font-size: 34px; font-weight: 500; letter-spacing: -1px; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--primary-text); }
+.teacher-stats dd small { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted-text); margin-left: 2px; }
+.teacher-stats > div:first-child dd { grid-column: 2; grid-row: 1; margin: 0; }
+.teacher-meter { display: block; height: 4px; border-radius: 99px; background: var(--hairline); overflow: hidden; margin-top: 12px; }
+.teacher-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform: scaleX(var(--fill, 0)); transform-origin: left center; }
+.teacher-stats .teacher-meter { margin-top: 10px; }
+
+/* Gói Pro: nền đảo (token --inverse-ground có sẵn) để trạng thái nâng cấp nhìn thấy ngay */
+.teacher-banner.is-pro { background: var(--inverse-ground); border-color: var(--inverse-ground); box-shadow: inset 0 3px 0 var(--accent); }
+.teacher-banner.is-pro h2 { color: var(--inverse-text); }
+.teacher-banner.is-pro p { color: rgba(252,252,253,.72); }
+.teacher-banner.is-pro .plan-badge { color: var(--inverse-text); border-color: rgba(252,252,253,.4); }
+.teacher-banner.is-pro .btn { color: var(--inverse-text); border-color: rgba(252,252,253,.3); }
+.teacher-banner.is-pro .btn:hover { background: rgba(252,252,253,.08); border-color: var(--inverse-text); color: var(--inverse-text); }
+.teacher-banner.is-pro .teacher-stats > div { background: rgba(252,252,253,.06); border-color: rgba(252,252,253,.14); }
+.teacher-banner.is-pro .teacher-stats dt, .teacher-banner.is-pro .teacher-stats dd small { color: rgba(252,252,253,.62); }
+.teacher-banner.is-pro .teacher-stats dd { color: var(--inverse-text); }
+.teacher-banner.is-pro .teacher-meter { background: rgba(252,252,253,.16); }
+
+.teacher-tabs { overflow-x: auto; padding: 2px 2px 10px; margin-bottom: 14px; }
+.teacher-tabs .uv-tab-group { width: max-content; }
+.teacher-tabs .uv-tab-label { height: 34px; padding: 0 16px; font-size: 13px; }
+.teacher-tabs .uv-tab-indicator { height: 34px; }
+.teacher-tabs .uv-tab:focus-visible + .uv-tab-label { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 7px; }
+
+.teacher-grid .teacher-card { margin-bottom: 0; display: flex; flex-direction: column; transition: border-color .15s, box-shadow .25s; }
+.teacher-grid .teacher-card:hover { border-color: var(--accent); box-shadow: 0 10px 26px rgba(20,19,20,.07); }
+.teacher-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 16px; }
+.teacher-card-actions .btn, .teacher-grid .teacher-card .btn { margin: 0; }
+.class-card > header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.class-card > header h3 { margin: 0 0 2px; }
+.class-card > header p { margin: 0; }
+.class-mark { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--surface-corner); background: var(--accent); color: var(--inverse-text); font-size: 18px; font-weight: 600; }
+.class-card.is-archived { background: var(--surface); }
+.class-card.is-archived .class-mark { background: var(--muted-text); }
+.status-pill {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-bottom: 12px;
+  padding: 4px 10px; border: 1px solid var(--hairline); border-radius: var(--control-corner);
+  font-size: 11px; font-weight: 600; color: var(--muted-text);
+}
+.status-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.status-pill.is-open { color: var(--accent); border-color: var(--accent); }
+
+.pricing-grid li { list-style: none; position: relative; padding-left: 22px; }
+.pricing-grid ul { padding-left: 0; }
+.pricing-grid li::before {
+  content: ""; position: absolute; left: 6px; top: .62em; width: 5px; height: 9px;
+  border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.pro-card { box-shadow: 0 14px 34px rgba(46,91,255,.10); }
+
+@media (max-width: 1000px) {
+  .teacher-banner { grid-template-columns: 1fr; gap: 22px; padding: 26px; }
+  .teacher-banner h2 { font-size: 28px; }
+}
+
+/* ---------- Mobile: thanh điều hướng dưới dùng cùng uv-tab-group ---------- */
+@media (max-width: 1100px) { #scroll-progress { left: 248px; } }
+@media (max-width: 700px) {
+  #scroll-progress { left: 0; }
+  .side-nav { height: 100%; }
+  .uv-tab-group--vertical { flex-direction: row; gap: 4px; width: 100%; height: 100%; }
+  .uv-tab-group--vertical .uv-tab-indicator { display: none; }
+  .uv-tab-group--vertical .uv-tab-label {
+    flex: 1 1 0; width: auto; flex-direction: column; justify-content: center; gap: 4px;
+    padding: 6px 0; font-size: 10px; line-height: 1.2; border-radius: 8px; border-top: 2px solid transparent;
+  }
+  .uv-tab-group--vertical .uv-tab:checked + .uv-tab-label { background: rgba(46,91,255,.08); color: var(--primary-text); border-top-color: var(--accent); }
+  .uv-tab-group--vertical .uv-tab[value="teacher-open"],
+  .uv-tab-group--vertical .uv-tab[value="teacher-open"] + .uv-tab-label { display: none; }
+  .uv-tab-label .count { display: none; }
+  .teacher-banner { padding: 22px 18px; }
+  .teacher-banner h2 { font-size: 24px; }
+  .teacher-stats { gap: 8px; }
+  .teacher-stats dd { font-size: 26px; }
+  .teacher-stats > div { padding: 12px; }
+}
+
+/* ---------- Teacher Pro: trạng thái rỗng, bảng, modal ---------- */
+.teacher-grid > .empty, .teacher-content > .empty {
+  grid-column: 1 / -1; padding: 36px 28px; text-align: left;
+  background: var(--surface); border: 1px dashed var(--hairline); border-radius: var(--surface-corner);
+  color: var(--secondary-text);
+}
+.teacher-content > .empty h2, .content > .empty h2 { font-size: 24px; font-weight: 500; letter-spacing: -.4px; margin: 0 0 8px; color: var(--primary-text); }
+.content > .empty > .btn, .teacher-content > .empty > .btn { margin-top: 14px; }
+.teacher-content .section-heading { margin-bottom: 8px; }
+.teacher-content > p { margin: 0 0 20px; }
+
+.teacher-table tbody tr { transition: background .15s; }
+.teacher-table tbody tr:hover td { background: var(--surface); }
+.teacher-table td:first-child { font-weight: 500; color: var(--primary-text); }
+.teacher-table code { letter-spacing: .5px; }
+
+.modal #teacher-form label { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--primary-text); }
+.modal #teacher-form textarea.field { resize: vertical; min-height: 140px; line-height: 1.7; }
+.modal #teacher-form > p { font-size: 12px; color: var(--muted-text); line-height: 1.7; }
+.modal details { margin-top: 18px; border-top: 1px solid var(--hairline); padding-top: 14px; }
+.modal details > summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 600; color: var(--accent);
+}
+.modal details > summary::-webkit-details-marker { display: none; }
+.modal details > summary::before {
+  content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: rotate(-45deg); transition: transform .2s;
+}
+.modal details[open] > summary::before { transform: rotate(45deg); }
+.modal details[open] > :not(summary) { animation: qz-fade .2s ease-out; }
+.modal .teacher-table-wrap { max-height: 280px; }
+.modal .teacher-table th { position: sticky; top: 0; z-index: 1; }
+@media (max-width: 700px) {
+  .teacher-grid > .empty, .teacher-content > .empty { padding: 26px 18px; }
+  .modal .teacher-table-wrap { max-height: 220px; }
+}
+
+/* ---------- Sửa lệch: sidebar căn trái, chỉ báo khớp bề rộng nhãn ---------- */
+.uv-tab-group--vertical .uv-tab-label { justify-content: flex-start; text-align: left; }
+.uv-tab-group--vertical .uv-tab-indicator { left: 0; right: 0; }
+@media (max-width: 700px) {
+  .uv-tab-group--vertical .uv-tab-label { justify-content: center; text-align: center; }
+}
+
+.teacher-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
