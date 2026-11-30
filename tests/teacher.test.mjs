@@ -11,6 +11,23 @@ import {zipSync,strToU8} from 'fflate';
 import {generateKeyPair,SignJWT} from 'jose';
 import {requireVercelIdentity,vercelTrust} from '../server/vercel-identity.mjs';
 const q=normalizeQuestion({text:'2+2?',answers:['4','5'],correct:0,duration:30});
+test('reassign uses a private frozen quiz, selected order and the same class',async()=>{
+ const teacher=new TeacherService(null,null,[]);
+ const original=crypto.randomUUID(),classId=crypto.randomUUID(),user={id:crypto.randomUUID()};
+ teacher.account=async()=>({pro_until:'2099-01-01'});
+ teacher.assignment=async(actor,id)=>{assert.equal(actor,user);assert.equal(id,original);return {id,class_id:classId,quiz:{title:'Archived',studyTopic:'Vectors',questions:[q,{...q,text:'3+3?'}]}};};
+ teacher.classFor=async()=>({id:classId,students:[{id:'s'}]});
+ teacher.rpc=async(_,action,payload)=>payload;
+ const input={id:crypto.randomUUID(),sourceAssignmentId:original,classId,questionIndices:[1],deadline:new Date(Date.now()+86400000).toISOString()};
+ const result=await teacher.createAssignment(user,input);
+ assert.deepEqual(result.quiz.reviewOf,{assignmentId:original,indices:[1]});
+ assert.equal(result.quiz.questions[0].text,'3+3?');
+ assert.equal(result.quiz.studyTopic,'Vectors');
+ await assert.rejects(teacher.createAssignment(user,{...input,classId:crypto.randomUUID()}));
+ await assert.rejects(teacher.createAssignment(user,{...input,questionIndices:[2]}));
+ teacher.account=async()=>({});
+ await assert.rejects(teacher.createAssignment(user,input));
+});
 test('homework grades canonical payloads, excludes activities and rejects missing/malformed answers',()=>{
  const quiz={questions:[q,normalizeQuestion({type:'poll',text:'Opinion',answers:['A','B']})]};
  const r=scoreHomework(quiz,[{choice:0,points:999999},{choice:1}]);assert.equal(r.correct,1);assert.equal(r.total,1);assert.equal(r.score,1000);assert.equal(r.review[1].correct,null);assert.equal(r.review[0].answer.points,undefined);

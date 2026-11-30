@@ -50,6 +50,7 @@ export async function handleTeacherApi(request,teacher,library){
   if(request.method==='GET')return json(await teacher.rows('quizzo_billing_orders',{order:'created_at.desc',limit:'100'}));
   if(request.method==='POST'){if(typeof body.transferReference!=='string'||body.transferReference.length>100)fail('Mã giao dịch chưa hợp lệ.');return json(await teacher.rpc(user.id,'review-order',{...body,transferReference:body.transferReference.normalize('NFKC').trim().toUpperCase()}));}
  }
+ if(path==='/api/teacher/assignment-history'&&request.method==='POST')return json(await teacher.assignmentHistory(user,new URLSearchParams(body)));
  if(path==='/api/teacher/assignments'&&request.method==='POST')return json(await teacher.createAssignment(user,body,library),201);
  if(path==='/api/teacher/group-report'&&request.method==='POST'){
   teacher.requirePro(await teacher.account(user.id));
@@ -58,7 +59,7 @@ export async function handleTeacherApi(request,teacher,library){
   if(!items.length)fail('Không tìm thấy bài tập.',404);
   return json(await Promise.all(items.map(async item=>{
    const r=await teacher.assignmentReport(user,item.id);
-   return {classId:item.class_id,title:r.title,questions:r.questions.map(({text,graded,attempts,correct})=>({text,graded,attempts,correct}))};
+   return {assignmentId:item.id,classId:item.class_id,title:r.title,questions:r.questions.map(({text,graded,attempts,correct})=>({text,graded,attempts,correct}))};
   })));
  }
  const assignment=path.match(/^\/api\/teacher\/assignments\/([a-f\d-]{36})(?:\/(close))?$/);

@@ -72,6 +72,13 @@ export class DocumentWorker {
     }
   }
 
+  async drain(maxJobs=10,budgetMs=30000) {
+    const deadline=Date.now()+budgetMs;
+    let processed=0;
+    while(processed<maxJobs && Date.now()<deadline && await this.processNext()) processed++;
+    return processed;
+  }
+
   async processNext() {
     const source = await this.queue.run('claim', null, { profile: this.profile });
     if (!source) return false;

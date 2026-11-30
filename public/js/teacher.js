@@ -1,11 +1,29 @@
 let teacherReportOffset=0;
+let historyFilters={name:'',topic:'',class:'',offset:0},historyMore=false,historyRead=0;
+function historyControls(){
+ const classes=teacherState.workspace.classes.map(c=>'<option value="'+esc(c.id)+'" '+(historyFilters.class===c.id?'selected':'')+'>'+esc(c.name)+'</option>').join('');
+ return '<form id="assignment-history"><label>Tên bài<input class="field" name="name" maxlength="100" value="'+esc(historyFilters.name)+'"></label><label>Chủ đề<input class="field" name="topic" maxlength="100" value="'+esc(historyFilters.topic)+'"></label><label>Lớp<select class="field" name="class"><option value="">Tất cả lớp</option>'+classes+'</select></label><button class="btn" type="submit">Tìm bài</button></form><div class="modal-actions">'+(historyFilters.offset?teacherButton('history-prev','Trang trước'):'')+(historyMore?teacherButton('history-next','Trang sau'):'')+'</div>';
+}
+document.addEventListener('submit',event=>{
+ if(event.target.id!=='assignment-history')return;
+ event.preventDefault();
+ historyFilters={...Object.fromEntries(new FormData(event.target)),offset:0};
+ loadTeacher().catch(e=>toast(e.message));
+});
 let teacherState=null,teacherOwner=null,teacherTab='classes',teacherReports=[],teacherCollection=null,teacherReport=null,teacherBusy=false,homeworkState=null;
 const teacherPro=()=>teacherOwner===currentUser?.id&&teacherState?.plan==='pro';
 const teacherButton=(action,label,id='',style='secondary')=>`<button class="btn ${style}" data-action="teacher-${action}" data-id="${esc(id)}">${label}</button>`;
 const teacherDate=value=>new Date(value).toLocaleString('vi-VN');
 async function loadTeacher(){
  const owner=currentUser?.id;if(!owner){teacherState=null;return;}
+ if(teacherOwner!==owner)historyFilters={name:'',topic:'',class:'',offset:0};
+ const read=++historyRead;
  const [data,ai]=await Promise.all([accountApi('/api/teacher'),accountApi('/api/teacher/ai/status').catch(()=>({enabled:false,reason:'unavailable'}))]);if(currentUser?.id!==owner)return;
+ if(teacherTab==='assignments'){
+   const list=await accountApi('/api/teacher/assignment-history',historyFilters);
+   if(currentUser?.id!==owner||read!==historyRead)return;
+   data.assignments=list.items;historyMore=list.more;
+ }
  data.ai=ai;
  teacherState=data;teacherOwner=owner;
  if(teacherTab==='reports')teacherReports=await accountApi('/api/teacher/reports?offset='+teacherReportOffset);
@@ -28,7 +46,7 @@ function teacherClasses(){
  return `<div class="section-heading"><h2>Lớp của bạn · ${classes.length}/${teacherState.limits.classes}</h2>${teacherButton('new-class','Thêm lớp')}</div><p>Mã học sinh dùng để tham gia phòng theo lớp và nộp bài. Chỉ gửi mã riêng cho đúng học sinh; không công khai danh sách mã.</p>
  <div class="teacher-grid">${classes.map((c,i)=>`<article class="teacher-card"><h3>${esc(c.name)}</h3><p>${c.students.length}/50 học sinh ${!teacherPro()&&i>0?'· Đang lưu trữ khi hết Pro':''}</p>${teacherButton('class',i>0&&!teacherPro()?'Xem lớp lưu trữ':'Danh sách & mã',c.id)}${teacherButton('progress','Theo dõi tiến bộ',c.id)}${i===0||teacherPro()?'<button class="btn secondary" data-action="study-class" data-id="'+esc(c.id)+'">Chủ đề ôn của lớp</button>':''}</article>`).join('')||'<div class="empty">Tạo lớp đầu tiên rồi thêm học sinh, mỗi tên một dòng.</div>'}</div>`;
 }
-function teacherAssignments(){return `<div class="section-heading"><h2>Bài tập về nhà</h2>${teacherButton('new-assignment','Giao bài')}</div><p>Học sinh không cần tài khoản. Mỗi mã học sinh nộp một lần; hệ thống chấm câu có đáp án và giữ nguyên đề khi bạn chỉnh quiz gốc.</p><div class="teacher-grid">${teacherState.assignments.map(a=>`<article class="teacher-card"><h3>${esc(a.title)}</h3><p>${esc(teacherState.workspace.classes.find(c=>c.id===a.class_id)?.name||'Lớp đã lưu trữ')} · ${a.closed||Date.parse(a.deadline)<=Date.now()?'Đã đóng':'Đang mở'}</p><p>Hạn: ${teacherDate(a.deadline)}</p><input class="field" readonly aria-label="Đường dẫn bài tập" value="${esc(location.origin+'/?homework='+a.id)}">${teacherButton('assignment-report','Kết quả',a.id)}${a.group_id&&teacherPro()?teacherButton('group-report','So sánh các lớp',a.group_id):''}${!a.closed?teacherButton('close-assignment','Đóng bài',a.id):''}</article>`).join('')||'<div class="empty">Chưa có bài tập. Free có một bài đang mở, Pro có tối đa 20 bài.</div>'}</div>`;}
+function teacherAssignments(){return `<div class="section-heading"><h2>Bài tập về nhà</h2>${teacherButton('new-assignment','Giao bài')}</div><p>Học sinh không cần tài khoản. Mỗi mã học sinh nộp một lần; hệ thống chấm câu có đáp án và giữ nguyên đề khi bạn chỉnh quiz gốc.</p>${historyControls()}<div class="teacher-grid">${teacherState.assignments.map(a=>`<article class="teacher-card"><h3>${esc(a.title)}</h3><p>${esc(teacherState.workspace.classes.find(c=>c.id===a.class_id)?.name||'Lớp đã lưu trữ')} · ${a.closed||Date.parse(a.deadline)<=Date.now()?'Đã đóng':'Đang mở'}</p><p>Hạn: ${teacherDate(a.deadline)}</p><input class="field" readonly aria-label="Đường dẫn bài tập" value="${esc(location.origin+'/?homework='+a.id)}">${teacherButton('assignment-report','Kết quả',a.id)}${teacherPro()?teacherButton('review-pick','Giao lại',a.id):''}${a.group_id&&teacherPro()?teacherButton('group-report','So sánh các lớp',a.group_id):''}${!a.closed?teacherButton('close-assignment','Đóng bài',a.id):''}</article>`).join('')||'<div class="empty">Chưa có bài tập. Free có một bài đang mở, Pro có tối đa 20 bài.</div>'}</div>`;}
 function teacherReportList(){return `${teacherReportOffset?teacherButton('report-prev','Trang trước'):''}${teacherReports.length===200?teacherButton('report-next','Trang tiếp theo'):''}<div class="section-heading"><h2>Báo cáo phòng đã dẫn</h2>${teacherButton('refresh','Làm mới')}</div><p>Đăng nhập trước khi tạo phòng để lưu báo cáo. Free xem 30 ngày gần nhất; Pro xem lịch sử và phân tích từng học sinh. Điểm kiến thức được tính từ đáp án, tách khỏi tài nguyên trong game.</p><div class="teacher-grid">${teacherReports.map(r=>`<article class="teacher-card"><h3>${esc(r.title)}</h3><p>${esc(hostingModes[r.mode]?.name||r.mode)} · ${teacherDate(r.created_at)}</p>${teacherButton('report','Mở báo cáo',r.id)}</article>`).join('')||'<div class="empty">Chưa có báo cáo phòng. Bạn cũng có thể xem kết quả trong mục Bài tập.</div>'}</div>`;}
 function teacherFolders(){return `<div class="section-heading"><h2>Thư mục theo môn · lớp · chương</h2>${teacherButton('new-folder','Tạo thư mục')}</div><p>Teacher Pro giúp tổ chức các quiz hiện có. Khi hết Pro, các thư mục và quiz vẫn được giữ.</p><div class="teacher-grid">${teacherState.workspace.folders.map(f=>`<article class="teacher-card"><h3>${esc(f.name)}</h3><p>${f.quizIds.length} bộ quiz</p>${teacherButton('folder','Mở thư mục',f.id)}</article>`).join('')||'<div class="empty">Chưa có thư mục.</div>'}</div>`;}
 function teacherShared(){return `<div class="section-heading"><h2>Thư viện riêng cho đồng nghiệp</h2>${teacherButton('new-shared','Tạo thư viện')}</div><p>Chủ thư viện mời bằng email Quizzo và chọn quyền xem/chỉnh sửa. Nội dung chia sẻ là bản sao, thư viện cá nhân được giữ riêng.</p><div class="teacher-grid">${(Array.isArray(teacherCollection)?teacherCollection:[]).map(c=>`<article class="teacher-card"><h3>${esc(c.title)}</h3><p>${c.owner_id===currentUser.id?'Bạn là chủ thư viện':'Được chia sẻ với bạn'}</p>${teacherButton('shared','Mở thư viện',c.id)}</article>`).join('')||'<div class="empty">Chưa có thư viện chung.</div>'}</div>`;}
@@ -50,7 +68,7 @@ function teacherLearnerResult(p,r){
 function teacherReportDialog(r,source){
  teacherReport={...r,source};
  const graded=r.questions.filter(q=>q.graded),attempts=graded.reduce((sum,q)=>sum+q.attempts,0),correct=graded.reduce((sum,q)=>sum+q.correct,0);
- modal(`${modalHead('Báo cáo kết quả')}<div class="teacher-report-print"><header class="report-intro"><span class="report-eyebrow">${source==='homework'?'Bài tập về nhà':'Buổi chơi của lớp'}</span><h2>${esc(r.title)}</h2><p>Kết quả học tập và gợi ý cho buổi học tiếp theo.</p></header><dl class="report-overview"><div><dt>Đã tham gia</dt><dd>${r.players.length}<span> học sinh</span></dd></div><div><dt>Câu có điểm</dt><dd>${graded.length}<span> câu hỏi</span></dd></div><div><dt>Độ chính xác</dt><dd>${attempts?Math.round(correct/attempts*100)+'%':'—'}<span>${attempts?' theo lượt trả lời':' chưa có lượt'}</span></dd></div></dl><section class="report-section"><h3>Kết quả từng câu</h3><p class="report-section-note">Xem nhanh câu đã nắm vững và nội dung cần ôn lại.</p><ol class="report-questions">${r.questions.map(teacherQuestionResult).join('')}</ol></section><section class="report-section"><h3>Học sinh</h3><p class="report-section-note">Độ chính xác tính từ đáp án. Thành tích trong game được hiển thị riêng.</p><div class="report-learners">${r.players.map(p=>teacherLearnerResult(p,r)).join('')||'<p>Chưa có học sinh tham gia.</p>'}</div>${r.roster?`<p class="report-roster">Chưa nộp: ${esc(r.roster.filter(s=>!s.submitted).map(s=>s.name).join(', ')||'Không có')}</p>`:''}</section>${r.insights?teacherInsightsMarkup(r.insights,false):''}<div id="teacher-ai-result"></div></div><div class="modal-actions report-actions">${teacherState?.ai?.enabled?teacherButton('analyze','Phân tích AI'):''}${teacherButton('remedial',teacherPro()?'Tạo bài ôn':'Tạo bài ôn · Pro')}${teacherButton('csv','Xuất CSV')}${teacherButton('print','In / lưu PDF')}</div>`,true);
+ modal(`${modalHead('Báo cáo kết quả')}<div class="teacher-report-print"><header class="report-intro"><span class="report-eyebrow">${source==='homework'?'Bài tập về nhà':'Buổi chơi của lớp'}</span><h2>${esc(r.title)}</h2><p>Kết quả học tập và gợi ý cho buổi học tiếp theo.</p></header><dl class="report-overview"><div><dt>Đã tham gia</dt><dd>${r.players.length}<span> học sinh</span></dd></div><div><dt>Câu có điểm</dt><dd>${graded.length}<span> câu hỏi</span></dd></div><div><dt>Độ chính xác</dt><dd>${attempts?Math.round(correct/attempts*100)+'%':'—'}<span>${attempts?' theo lượt trả lời':' chưa có lượt'}</span></dd></div></dl><section class="report-section"><h3>Kết quả từng câu</h3><p class="report-section-note">Xem nhanh câu đã nắm vững và nội dung cần ôn lại.</p><ol class="report-questions">${r.questions.map(teacherQuestionResult).join('')}</ol></section><section class="report-section"><h3>Học sinh</h3><p class="report-section-note">Độ chính xác tính từ đáp án. Thành tích trong game được hiển thị riêng.</p><div class="report-learners">${r.players.map(p=>teacherLearnerResult(p,r)).join('')||'<p>Chưa có học sinh tham gia.</p>'}</div>${r.roster?`<p class="report-roster">Chưa nộp: ${esc(r.roster.filter(s=>!s.submitted).map(s=>s.name).join(', ')||'Không có')}</p>`:''}</section>${r.comparison?`<section><h3>Trước và sau ôn tập</h3><p>${r.comparison.students} học sinh có kết quả ở cả hai bài. Lượt đúng trước ôn ${r.comparison.before}/${r.comparison.attempts}, sau ôn ${r.comparison.after}/${r.comparison.attempts}.</p></section>`:''}${r.insights?teacherInsightsMarkup(r.insights,false):''}<div id="teacher-ai-result"></div></div><div class="modal-actions report-actions">${teacherState?.ai?.enabled?teacherButton('analyze','Phân tích AI'):''}${teacherButton('remedial',teacherPro()?'Tạo bài ôn':'Tạo bài ôn · Pro')}${source==='homework'&&teacherPro()?teacherButton('review-pick','Chọn câu giao lại',r.id):''}${teacherButton('csv','Xuất CSV')}${teacherButton('print','In / lưu PDF')}</div>`,true);
 }
 function teacherAIMarkup(result){return teacherInsightsMarkup(result,true);}
 function teacherInsightsMarkup(result,ai=false){return `<div class="teacher-card"><span class="plan-badge">${ai?'Gợi ý từ AI · cần giáo viên duyệt':'Phân tích tự động · không dùng AI · miễn phí'}</span><h3>Nhìn lại buổi học</h3><p>${esc(result.summary)}</p><h4>Điểm làm tốt</h4><ul>${result.strengths.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><h4>Nội dung cần ôn</h4>${result.gaps.map(g=>`<p><strong>Câu ${g.questionIndex+1}:</strong> ${esc(g.reason)}<br>${esc(g.suggestion)}</p>`).join('')}<h4>Gợi ý tiết ôn</h4><ol>${result.lessonPlan.map(t=>`<li>${esc(t)}</li>`).join('')}</ol><p class="sample-note">${esc(result.caution)}</p></div>`;}
@@ -63,6 +81,24 @@ async function teacherAction(action,button){
  if(action==='teacher-open'){page='teacher';render();await loadTeacher();return;}
  if(!currentUser)return authDialog();
  if(['teacher-bank','teacher-bank-open','teacher-bank-save','teacher-bank-add','teacher-pdf','teacher-pdf-add'].includes(action))return studioTool(action,button);
+ if(action==='teacher-history-prev'||action==='teacher-history-next'){
+   historyFilters.offset=Math.max(0,historyFilters.offset+(action.endsWith('next')?20:-20));return loadTeacher();
+ }
+ if(action==='teacher-review-pick'){
+   if(!teacherRequirePro())return;
+   const r=await accountApi('/api/teacher/report',{source:'homework',id:key});
+   teacherReport={...r,source:'homework'};
+   const options=r.questions.map((q,i)=>'<label class="teacher-consent"><input type="checkbox" name="review-index" value="'+i+'" checked> '+esc(q.text)+'</label>').join('');
+   modal(modalHead('Chọn câu giao lại')+options+teacherButton('review-preview','Xem trước',key));return;
+ }
+ if(action==='teacher-review-preview'){
+   const indices=Array.from(document.querySelectorAll('[name="review-index"]:checked'),el=>Number(el.value));
+   if(!indices.length)return toast('Chọn ít nhất một câu.');
+   const r=teacherReport;
+   const items=indices.map(i=>'<li>'+esc(r.questions[i].text)+' · '+esc(r.questions[i].correctLabel||'Không chấm điểm')+'</li>').join('');
+   const className=teacherState.workspace.classes.find(c=>c.id===r.classId)?.name||'Lớp ban đầu';
+   modal(modalHead('Xem trước bài ôn')+'<p>Lớp nhận bài · '+esc(className)+'</p><ol>'+items+'</ol><form id="teacher-form" data-kind="review-assignment" data-indices="'+indices.join(',')+'"><label>Tên bài<input class="field" id="teacher-title" maxlength="80" value="'+esc(('Ôn · '+r.title).slice(0,80))+'" required></label><label>Hạn nộp<input class="field" id="teacher-deadline" type="datetime-local" required></label><p id="teacher-error" role="alert"></p><button class="btn" type="submit">Giao cho lớp</button></form>');return;
+ }
  if(action==='teacher-group-report')return showGroupReport(key);
  if(action==='teacher-tab'){teacherTab=key;await loadTeacher();return;}
  if(action==='teacher-report-prev'||action==='teacher-report-next'){teacherReportOffset=Math.max(0,teacherReportOffset+(action.endsWith('next')?200:-200));return loadTeacher();}
@@ -146,6 +182,8 @@ async function submitTeacherForm(form){
    if(kind==='class'){const c=teacherState.workspace.classes.find(c=>c.id===form.dataset.id);body.students=v('teacher-students').split('\n').map(t=>t.trim()).filter(Boolean).map(name=>({name,id:c.students.find(s=>s.name===name)?.id}));}
    if(kind==='folder-update')body.quizIds=[...form.querySelectorAll('[name="teacher-folder-quiz"]:checked')].map(e=>e.value);
    await accountApi('/api/teacher/workspace',body);
+  }else if(kind==='review-assignment'){
+    await accountApi('/api/teacher/assignments',{id:form.dataset.requestId||=crypto.randomUUID(),sourceAssignmentId:teacherReport.id,classId:teacherReport.classId,questionIndices:form.dataset.indices.split(',').map(Number),title:v('teacher-title'),deadline:new Date(v('teacher-deadline')).toISOString()});
   }else if(kind==='assignment')await accountApi('/api/teacher/assignments',{id:form.dataset.requestId||=crypto.randomUUID(),title:v('teacher-title'),quizId:v('teacher-quiz'),studyTopic:v('assignment-topic'),...(form.querySelector('#teacher-class').selectedOptions.length>1?{classIds:Array.from(form.querySelector('#teacher-class').selectedOptions,o=>o.value)}:{classId:v('teacher-class')}),deadline:new Date(v('teacher-deadline')).toISOString()});
   else if(kind==='review'){if(v('teacher-review-status')==='approved'&&!form.querySelector('#teacher-confirm-bank').checked)throw new Error('Cần xác nhận đã đối chiếu giao dịch.');await accountApi('/api/teacher/admin/orders',{id:form.dataset.id,status:v('teacher-review-status'),transferReference:v('teacher-transfer')});}
   else if(kind==='generate'){
@@ -190,7 +228,7 @@ document.addEventListener('submit',async event=>{
 document.addEventListener('change',event=>{if(event.target.id==='teacher-review-status'){const approve=event.target.value==='approved';const form=event.target.closest('form');form.querySelector('#teacher-transfer').required=approve;form.querySelector('#teacher-confirm-bank').required=approve;}});
 async function showGroupReport(id){
  const reports=await accountApi('/api/teacher/group-report',{id});
- const header=reports.map(r=>'<th scope="col">'+esc(teacherState.workspace.classes.find(c=>c.id===r.classId)?.name||'Lớp đã lưu trữ')+'</th>').join('');
+ const header=reports.map(r=>'<th scope="col">'+esc(teacherState.workspace.classes.find(c=>c.id===r.classId)?.name||'Lớp đã lưu trữ')+' '+teacherButton('review-pick','Giao ôn',r.assignmentId)+'</th>').join('');
  const rows=reports[0].questions.map((q,i)=>{
   const cells=reports.map(r=>{
    const result=r.questions[i];

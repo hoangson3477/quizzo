@@ -94,7 +94,7 @@ export async function verifyNotebookWorkflow(db) {
     return output;
   }
   const teach = 'teacher-session-for-local-test', learn = 'student-session-for-local-test', another = 'peer-session-for-local-test';
-  async function upload(session, notebook, content) {
+  async function upload(session, notebook, content, queued=false) {
     const bytes = new TextEncoder().encode(content);
     const result = await invoke(session,'uploads',{
       notebookId:notebook,requestId:crypto.randomUUID(),name:'Bài đọc.txt',mime:'text/plain',size:bytes.length,consent:true
@@ -102,6 +102,7 @@ export async function verifyNotebookWorkflow(db) {
     files.set(result.uploadUrl.slice('fixture:upload/'.length),bytes);
     const pending = await invoke(session,'sources/'+result.source.id+'/finalize',{});
     assert.equal(pending.status,'pending');
+    if(queued)return result.source.id;
     assert.equal(await worker.processNext(),true);
     const status = await invoke(session,'sources?notebook='+notebook);
     assert.equal(status.sources[0].status,'ready');
@@ -145,6 +146,15 @@ export async function verifyNotebookWorkflow(db) {
     assert.equal((await invoke(learn,'conversations/'+sharedChat.chat.id)).turns[0].response.outcome,'source_unavailable');
     await invoke(teach,'notebooks/'+shared.id+'/sharing',{action:'unlink',classId,studentId});
     await invoke(learn,'conversations/'+sharedChat.chat.id,undefined,404);
+    const batch=await invoke(teach,'notebooks',{title:'Kiểm tra 10 tệp'},201);
+    const peerBook=await invoke(another,'notebooks',{title:'Bài đọc thêm'},201);
+    const books=[[teach,batch.id],[learn,personal.id],[another,peerBook.id]];
+    const ids=[];
+    for(let i=0;i<10;i++)ids.push(await upload(...books[i%3],'Tài liệu kiểm tra số '+i,true));
+    assert.equal(await worker.drain(),10);
+    const sources=[];
+    for(const [session,book] of books)sources.push(...(await invoke(session,'sources?notebook='+book)).sources);
+    assert.equal(sources.filter(s=>ids.includes(s.id)&&s.status==='ready').length,10);
   } finally {
     await db.exec('rollback');
   }

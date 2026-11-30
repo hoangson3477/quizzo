@@ -21,6 +21,7 @@ function documentSourceCards(sources,canEdit){
     <article class="teacher-card document-source">
       <h3>${esc(source.name)}</h3>
       <p class="document-status">${esc(documentStatuses[source.status] || source.status)}${source.metadata?.chunkCount ? ' · ' + esc(source.metadata.chunkCount) + ' đoạn' : ''}</p>
+      ${source.status==='ready' && source.metadata?.embeddingModel && source.metadata.embeddingModel!=='quizzo-lexical-v1' ? '<p>Nguồn dùng chỉ mục cũ. Bạn có thể chọn cùng tài liệu mới hoặc xử lý lại để cập nhật chỉ mục. Trích dẫn theo phiên bản cũ có thể cần tạo lại.</p>' : ''}
       ${source.status==='pending'&&Date.now()-Date.parse(source.createdAt)>120000?'<p>Tệp đã tải xong và đang đợi máy chủ nhận xử lý. Bạn có thể quay lại sau.</p>':''}
       <small>${esc(source.mime || '')} · ${esc(documentDate(source.createdAt))}</small>
       ${source.metadata?.embeddingModel ? '<details><summary>Thông tin xử lý</summary><p>' +
@@ -101,6 +102,28 @@ function logDocumentStates(sources, previous = []) {
   }
 }
 let documentPollTimer;
+function refreshReadySources(state) {
+  for (const [markup, id, selector, waiting] of [
+    [learningPanel(state), 'learning-form', 'fieldset', 'learning-source-wait'],
+    [notebookChatPanel(state), 'notebook-turn-form', 'details', 'chat-source-wait']
+  ]) {
+    const fragment = document.createElement('template');
+    fragment.innerHTML = markup;
+    const next = fragment.content.getElementById(id);
+    if (!next) continue;
+    const form = document.getElementById(id);
+    if (!form) {
+      document.getElementById(waiting)?.replaceWith(next);
+      continue;
+    }
+    const before = form.querySelector(selector);
+    const after = next.querySelector(selector);
+    const selected = new Set([...before.querySelectorAll('input:checked')].map(el => el.value));
+    for (const input of after.querySelectorAll('input')) input.checked = selected.has(input.value);
+    if (selector === 'details') after.open = before.open;
+    before.replaceWith(after);
+  }
+}
 function watchDocumentQueue(state) {
   clearTimeout(documentPollTimer);
   const active=()=>page==='documents' && state===documentState && currentUser?.id===state.owner;
@@ -121,7 +144,8 @@ function watchDocumentQueue(state) {
       }
       if(changed && sources.some(s=>s.status==='ready')){
         const notice=$('#document-notice');
-        if(notice)notice.innerHTML='Có tài liệu sẵn sàng. '+documentButton('refresh','','Cập nhật danh sách để sử dụng');
+        refreshReadySources(state);
+        if(notice)notice.textContent='Đã cập nhật nguồn sẵn sàng.';
       }
     }catch(error){
       if(!active())return;

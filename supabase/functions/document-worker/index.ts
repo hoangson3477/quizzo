@@ -15,9 +15,9 @@ Deno.serve(async req => {
         return lexicalEmbedding(profile.dimensions);
       }
     });
-    const worked=await worker.processNext();
+    const processed = await worker.drain();
     await worker.cleanup();
-    return Response.json({worked});
+    return Response.json({worked:processed > 0,processed});
   }catch(error){
     console.error('document-worker invocation failed',{code:error?.code,status:error?.status});
     return new Response(null,{status:503});

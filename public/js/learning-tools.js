@@ -33,7 +33,7 @@ function learningPanel(state) {
     <div class="learning-fields" id="learning-fields">${learningFields('summary','short')}</div>
     <label>Chủ đề hoặc khái niệm<input class="field" name="topic" maxlength="200"></label>
     <label><input name="consent" type="checkbox" required> Tôi đồng ý gửi yêu cầu và các đoạn tham chiếu đến dịch vụ AI.</label>
-    <button class="btn" type="submit" ${model.busy?'disabled':''}>Tạo bản xem trước</button></form>` : '<p>Cần ít nhất một nguồn xử lý xong để tạo học liệu.</p>'}
+    <button class="btn" type="submit" ${model.busy?'disabled':''}>Tạo bản xem trước</button></form>` : '<p id="learning-source-wait">Cần ít nhất một nguồn xử lý xong để tạo học liệu.</p>'}
     ${documentButton('learning-list','','Học liệu đã lưu')}
     <div id="learning-result" aria-live="polite">${learningResult(model)}</div></section>`;
 }

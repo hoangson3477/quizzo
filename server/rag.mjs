@@ -100,7 +100,13 @@ export class RagService {
     if (!Array.isArray(snapshot)) throw new GameError('Chưa xác minh được dữ liệu nguồn.', 503, 'RAG_INVALID_SOURCE');
     if (!snapshot.length) return { evidence: [], reason: 'no_ready_sources' };
 
-    const profile = compatibleProfile(snapshot);
+    const models = new Set(snapshot.map(row => row.model));
+    const mixed = models.size === 2 && models.has('quizzo-lexical-v1') && models.has('gemini-embedding-001');
+    const groups = mixed ? [...models].map(model => snapshot.filter(row => row.model === model)) : [snapshot];
+    const profiles = groups.map(compatibleProfile);
+    if (snapshot.reduce((sum,row)=>sum+row.chunks*row.dimensions,0)>6000000)
+      throw new GameError('Phạm vi quá lớn. Chọn ít nguồn hơn.',413,'RAG_SCOPE_TOO_LARGE');
+    const profile = profiles[0];
     const allowed = new Map(snapshot.map(row => [row.id, row.version]));
     if (snapshot.some(row => !documentId(row.id) || !Number.isInteger(row.version) || row.version < 1 ||
       (scope.p_sources && !scope.p_sources.includes(row.id)))) {
@@ -112,24 +118,32 @@ export class RagService {
     if (selection && !selection.balanceRanking) {
       rows = await this.rpc('quizzo_learning_sample', { ...search, p_section: selection.section, p_passage: selection.passage, p_limit: topK * 3 });
     } else {
-      const query = await ai.embed(queryText);
-      validateQueryVector(query, profile);
+      const rankGroup = async (members, configuration, gateway) => {
+      const query = await gateway.embed(queryText);
+      validateQueryVector(query, configuration);
       const ranked = target => this.rpc('quizzo_rag_search', {
         ...target, p_embedding: query.vector, p_terms: questionTerms(queryText),
         p_limit: topK * 3, p_min: settings.minSimilarity, p_keyword_weight: settings.keywordWeight
       });
       if (selection?.balanceRanking) {
-        const lists = await Promise.all(snapshot.map(source => ranked({
+        const lists = await Promise.all(members.map(source => ranked({
           ...search, p_sources: [source.id], p_snapshot: [source]
         })));
-        if (lists.some((list,i) => !Array.isArray(list) || list.some(row => row?.source_id !== snapshot[i].id))) {
+        if (lists.some((list,i) => !Array.isArray(list) || list.some(row => row?.source_id !== members[i].id))) {
           throw new GameError('Không xác minh được phạm vi đối chiếu.', 503, 'RAG_INVALID_SOURCE');
         }
         // Interleave ranks so that one long source cannot crowd out the others.
-        rows = Array.from({length:topK*3},(_,i) => lists.flatMap(list => list[i] ? [list[i]] : [])).flat();
+        return Array.from({length:topK*3},(_,i) => lists.flatMap(list => list[i] ? [list[i]] : [])).flat();
       } else {
-        rows = await ranked(search);
+        const target=mixed?{...search,p_sources:members.map(row=>row.id),p_snapshot:members}:search;
+        const list=await ranked(target);
+        if(!Array.isArray(list)||list.some(row=>!members.some(member=>member.id===row?.source_id)))
+          throw new GameError('Không xác minh được kết quả truy xuất.',503,'RAG_INVALID_SOURCE');
+        return list;
       }
+      };
+      const lists=await Promise.all(groups.map((group,i)=>rankGroup(group,profiles[i],i?this.makeAI(profiles[i]):ai)));
+      rows=lists.length===1?lists[0]:Array.from({length:Math.max(...lists.map(list=>list.length))},(_,rank)=>lists.flatMap(list=>list[rank]?[list[rank]]:[])).flat();
     }
     if (!Array.isArray(rows) || rows.some(row => !row || !allowed.has(row.source_id) ||
       allowed.get(row.source_id) !== row.processing_version || !Number.isInteger(row.chunk_index) || row.chunk_index < 0)) {

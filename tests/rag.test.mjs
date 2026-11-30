@@ -24,6 +24,23 @@ const draft = (quote = reference, id = 'E1') => ({
   outcome: 'supported', claims: [{ text: 'Hạn nộp là 17 giờ ngày 12 tháng 5.', evidence: [{ id, quote }] }], missing: ''
 });
 
+test('mixed lexical and legacy sources search their own index and retain both references',async()=>{
+ const state=[{id:first,version:2,chunks:1,...profile},{id:second,version:2,chunks:1,model:'quizzo-lexical-v1',dimensions:256}];
+ const rag=new RagService(null,{}, {enabled:true,makeAI:configuration=>({
+   embed:async()=>({...configuration,vector:new Array(configuration.dimensions).fill(1)})
+ })});
+ rag.rpc=async(name,body)=>{
+   if(name==='quizzo_hit_limit')return true;
+   if(name==='quizzo_rag_scope')return state;
+   assert.equal(name,'quizzo_rag_search');
+   assert.equal(body.p_embedding.length,body.p_snapshot[0].dimensions);
+   assert.deepEqual(body.p_sources,[body.p_snapshot[0].id]);
+   return [body.p_sources[0]===first?main:alternate];
+ };
+ const result=await rag.retrieve(actor,input,input.question);
+ assert.deepEqual(result.evidence.map(e=>e.row.source_id),[first,second]);
+ assert.deepEqual(result.search.p_snapshot,state);
+});
 function fixture(options = {}) {
   const calls = [], provider = [];
   const rows = options.rows ?? [main, alternate];

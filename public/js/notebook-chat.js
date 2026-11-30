@@ -66,7 +66,7 @@ function notebookChatPanel(state) {
       </details>
       <label><input type="checkbox" id="notebook-consent" ${chat.consent ? 'checked' : ''} required> Tôi đồng ý gửi câu hỏi và các đoạn liên quan đến dịch vụ AI.</label>
       <div><button class="btn" type="submit" ${pending ? 'disabled' : ''}>Gửi câu hỏi</button></div>
-    </form>` : '<p>Chờ ít nhất một nguồn sẵn sàng trước khi đặt câu hỏi.</p>'}` : ''}
+    </form>` : '<p id="chat-source-wait">Chờ ít nhất một nguồn sẵn sàng trước khi đặt câu hỏi.</p>'}` : ''}
     <p id="notebook-chat-notice" aria-live="polite"></p>
   </section>`;
 }

@@ -88,9 +88,22 @@ export class TeacherService{
  async classFor(user,classId){const a=await this.account(user.id),index=a.workspace.classes.findIndex(c=>c.id===classId);if(index<0)fail('Không tìm thấy lớp.',404);if(index>0)this.requirePro(a);return a.workspace.classes[index];}
  async createAssignment(user,input,library){
    if(!uuid(input.id))fail('Mã bài tập không hợp lệ.');
-   const quiz=input.quizId?.startsWith('q_')?await library.playable(user.id,input.quizId):this.catalog.find(q=>q.id===input.quizId);
+   let prior, indices, quiz;
+   if(input.sourceAssignmentId){
+     this.requirePro(await this.account(user.id));
+     prior=await this.assignment(user,input.sourceAssignmentId);
+     if(input.classId!==prior.class_id || input.classIds)fail('Bài ôn phải giao cho lớp ban đầu.');
+     indices=input.questionIndices;
+     if(!Array.isArray(indices)||!indices.length||new Set(indices).size!==indices.length||
+        !indices.every(i=>Number.isInteger(i)&&i>=0&&i<prior.quiz.questions.length))fail('Chọn các câu hỏi hợp lệ.');
+     quiz={...prior.quiz,questions:indices.map(i=>prior.quiz.questions[i])};
+   }else quiz=input.quizId?.startsWith('q_')?await library.playable(user.id,input.quizId):this.catalog.find(q=>q.id===input.quizId);
    if(!quiz)fail('Không tìm thấy quiz.',404);const q=validateQuiz(quiz),deadline=Date.parse(input.deadline);
    if(!Number.isFinite(deadline)||deadline<=Date.now()||deadline>Date.now()+365*86400000)fail('Hạn nộp cần từ hiện tại đến một năm.');
+   if(prior){
+     q.reviewOf={assignmentId:prior.id,indices};
+     if(prior.quiz.studyTopic)q.studyTopic=prior.quiz.studyTopic;
+   }
    if (input.studyTopic !== undefined) {
      if (typeof input.studyTopic !== 'string' || input.studyTopic.length>100) fail('Chủ đề tối đa 100 ký tự.');
      if (input.studyTopic.trim()) q.studyTopic=input.studyTopic.normalize('NFC').trim();
@@ -103,6 +116,20 @@ export class TeacherService{
    }
    const c=await this.classFor(user,input.classId);if(!c.students.length)fail('Thêm học sinh trước khi giao bài.');
    return this.rpc(user.id,'assignment',{id:input.id,title:text(input.title,80)||q.title,classId:c.id,deadline:new Date(deadline).toISOString(),quiz:q,roster:c.students});
+ }
+ async assignmentHistory(user,params){
+   const offset=Number(params.get('offset')||0);
+   if(!Number.isSafeInteger(offset)||offset<0||offset>100000)fail('Trang không hợp lệ.');
+   const query={owner_id:'eq.'+user.id,select:'id,title,class_id,group_id,deadline,closed,created_at',order:'created_at.desc,id.desc',limit:'21',offset:String(offset)};
+   const classId=params.get('class');
+   if(classId){if(!uuid(classId))fail('Lớp không hợp lệ.');query.class_id='eq.'+classId;}
+   for(const [param,column] of [['name','title'],['topic','quiz->>studyTopic']]){
+     const value=(params.get(param)||'').trim();
+     if(value.length>100)fail('Từ khóa quá dài.');
+     if(value)query[column]='ilike.%'+value.replace(/[\\%_*]/g,c=>'\\'+c)+'%';
+   }
+   const rows=await this.rows('quizzo_assignments',query);
+   return {items:rows.slice(0,20),more:rows.length>20};
  }
  async assignment(user,assignmentId){if(!uuid(assignmentId))fail('Không tìm thấy bài.',404);const rows=await this.rows('quizzo_assignments',{id:'eq.'+assignmentId,owner_id:'eq.'+user.id,limit:'1'});if(!rows[0])fail('Không tìm thấy bài.',404);return rows[0];}
  async publicAssignment(assignmentId){if(!uuid(assignmentId))fail('Không tìm thấy bài.',404);const rows=await this.rows('quizzo_assignments',{id:'eq.'+assignmentId,limit:'1'});if(!rows[0])fail('Không tìm thấy bài.',404);const a=rows[0];if(!active(await this.account(a.owner_id))){const open=await this.rows('quizzo_assignments',{owner_id:'eq.'+a.owner_id,closed:'eq.false',deadline:'gt.'+new Date().toISOString(),select:'id',order:'created_at.asc,id.asc',limit:'1'});if(open[0]&&open[0].id!==a.id)a.closed=true;}return a;}
@@ -121,7 +148,25 @@ export class TeacherService{
  async assignmentReport(user,assignmentId){
    const a=await this.assignment(user,assignmentId),rows=await this.rows('quizzo_submissions',{assignment_id:'eq.'+assignmentId,limit:'50'});
    const players=rows.map(s=>({id:s.student_id,studentId:s.student_id,name:s.payload.name,attempts:s.payload.total,correct:s.payload.correct,accuracy:s.payload.accuracy,gameScore:s.payload.score,results:s.payload.review.map(r=>({index:r.index,attempts:r.graded?1:0,correct:r.correct?1:0}))}));
-   return {id:a.id,title:a.title,classId:a.class_id,mode:'homework',created_at:a.created_at,questions:a.quiz.questions.map((q,i)=>({index:i,text:q.text,type:q.type,source:q,graded:isGraded(q),correctLabel:answerLabel(q),attempts:players.reduce((n,p)=>n+p.results[i].attempts,0),correct:players.reduce((n,p)=>n+p.results[i].correct,0)})),players,roster:a.roster.map(s=>({id:s.id,name:s.name,submitted:players.some(p=>p.studentId===s.id)}))};
+   let comparison=null;
+   if(a.quiz.reviewOf){
+     const {assignmentId:original,indices}=a.quiz.reviewOf;
+     const prior=await this.assignment(user,original);
+     const submissions=await this.rows('quizzo_submissions',{assignment_id:'eq.'+prior.id,limit:'50'});
+     comparison={students:0,attempts:0,before:0,after:0};
+     for(const player of players){
+       const first=submissions.find(s=>s.student_id===player.studentId);
+       if(!first)continue;
+       let matched=false;
+       indices.forEach((index,i)=>{
+         const old=first.payload.review.find(r=>r.index===index),current=player.results[i];
+         if(!old?.graded||!current?.attempts)return;
+         matched=true;comparison.attempts++;comparison.before+=Number(old.correct);comparison.after+=current.correct;
+       });
+       if(matched)comparison.students++;
+     }
+   }
+   return {comparison,id:a.id,title:a.title,classId:a.class_id,mode:'homework',created_at:a.created_at,questions:a.quiz.questions.map((q,i)=>({index:i,text:q.text,type:q.type,source:q,graded:isGraded(q),correctLabel:answerLabel(q),attempts:players.reduce((n,p)=>n+p.results[i].attempts,0),correct:players.reduce((n,p)=>n+p.results[i].correct,0)})),players,roster:a.roster.map(s=>({id:s.id,name:s.name,submitted:players.some(p=>p.studentId===s.id)}))};
  }
  async reports(user,offset=0){if(!Number.isInteger(offset)||offset<0||offset>100000)fail('Trang báo cáo không hợp lệ.');const a=await this.account(user.id);const query={owner_id:'eq.'+user.id,select:'id,title,mode,class_id,created_at',order:'created_at.desc,id.desc',limit:'200',offset:String(offset)};if(!active(a))query.created_at='gte.'+new Date(Date.now()-30*86400000).toISOString();return this.rows('quizzo_reports',query);}
  async report(user,reportId){const a=await this.account(user.id);const rows=await this.rows('quizzo_reports',{id:'eq.'+reportId,owner_id:'eq.'+user.id,limit:'1'});const row=rows[0];if(!row||(!active(a)&&Date.parse(row.created_at)<Date.now()-30*86400000))fail('Báo cáo ngoài thời gian truy cập hoặc không tồn tại.',404);return {...row.payload,id:row.id,created_at:row.created_at};}
