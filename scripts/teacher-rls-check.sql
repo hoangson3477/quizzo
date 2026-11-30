@@ -13,6 +13,8 @@ begin
  if r->>'version'<>'1' then raise exception 'Workspace version';end if;
  begin perform public.quizzo_teacher_write(owner,'workspace','{"version":1,"operation":"create-class","workspace":{"classes":[{},{}],"folders":[]}}');raise exception 'Quota bypass';exception when sqlstate 'PT402' then null;end;
  begin perform public.quizzo_teacher_write(owner,'workspace','{"version":0,"workspace":{"classes":[],"folders":[]}}');raise exception 'Version bypass';exception when sqlstate 'PT409' then null;end;
+ insert into public.quizzo_billing_orders(id,owner_id,period,amount,reference) values
+ (gen_random_uuid(),owner,'month',59000,'QAOLDMONTH'),(gen_random_uuid(),other,'year',599000,'QAOLDYEAR');
  r:=public.quizzo_teacher_write(owner,'order','{"id":"22000000-0000-4000-8000-000000000061","period":"month","amount":1}');
  if r->>'amount'<>'75000' then raise exception 'Forged price';end if;
  r:=public.quizzo_teacher_write(other,'order',jsonb_build_object('id',gen_random_uuid(),'period','year','amount',1));

@@ -3917,3 +3917,4 @@ body:has(.game-shell) #scroll-progress { display: none; }
 .document-source .modal-actions{flex-wrap:wrap;justify-content:flex-start}
 #document-sources{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
 @media(max-width:540px){.document-controls,.document-source{padding:1rem}.document-controls .btn,.document-source .btn{min-height:44px}}
+.pro-subscribe-actions { display: grid; gap: 12px; }
