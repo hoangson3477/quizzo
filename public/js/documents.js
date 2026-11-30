@@ -89,6 +89,17 @@ function documentButton(action, id, label) {
   return `<button type="button" class="btn secondary" data-action="document-${action}" data-id="${esc(id)}">${label}</button>`;
 }
 
+function logDocumentStates(sources, previous = []) {
+  for (const source of sources) {
+    const old = previous.find(item => item.id === source.id);
+    if (old && old.status === source.status && old.attempts === source.attempts && old.error === source.error) continue;
+    const unclaimed = source.status === 'pending' && source.attempts === 0;
+    const level = source.status === 'failed' ? 'error' : unclaimed ? 'warn' : 'info';
+    console[level]('[Quizzo Documents]', unclaimed ? 'Đã xếp hàng, worker chưa nhận tệp' : documentStatuses[source.status], {
+      sourceId: source.id, status: source.status, attempts: source.attempts, errorCode: source.error || null
+    });
+  }
+}
 let documentPollTimer;
 function watchDocumentQueue(state) {
   clearTimeout(documentPollTimer);
@@ -100,6 +111,7 @@ function watchDocumentQueue(state) {
       const {sources}=await accountApi('/api/documents/sources?notebook='+encodeURIComponent(state.selected));
       if(!active())return;
       const changed=sources.some(s=>state.sources.find(old=>old.id===s.id)?.status!==s.status);
+      logDocumentStates(sources,state.sources);
       state.sources=sources;
       const container=$('#document-sources');
       if(container){
@@ -113,6 +125,7 @@ function watchDocumentQueue(state) {
       }
     }catch(error){
       if(!active())return;
+      console.warn('[Quizzo Documents] Không đọc được hàng đợi',{httpStatus:error.status,code:error.code});
       const notice=$('#document-notice');if(notice)notice.textContent=error.message;
       if([401,403,404].includes(error.status))return;
     }
@@ -133,6 +146,7 @@ async function loadDocuments(selected) {
     const choice = notebooks.find(n => n.id === preferred)?.id ?? notebooks[0]?.id;
     const { sources } = choice ? await accountApi('/api/documents/sources?notebook=' + encodeURIComponent(choice)) : { sources: [] };
     if (currentUser?.id !== owner || documentLoadGeneration !== generation) return;
+    logDocumentStates(sources);
     documentState = { owner, notebooks, selected: choice, sources };
     if (choice) await loadNotebookChat(choice);
   } catch (error) {
@@ -171,6 +185,7 @@ document.addEventListener('submit', async event => {
   if (button.disabled) return;
   button.disabled = true;
   const notice = $('#document-notice');
+  let stage = form.id === 'document-upload-form' ? 'reserve-upload' : 'create-notebook';
   try {
     if (form.id === 'document-notebook-form') {
       const notebook = await accountApi('/api/documents/notebooks', { title: $('#document-notebook-name').value });
@@ -186,6 +201,7 @@ document.addEventListener('submit', async event => {
     });
     if (!active()) return;
     if (target.uploadUrl) {
+      stage = 'upload-storage';
       const response = await fetch(target.uploadUrl, {
         method: 'PUT', headers: { 'Content-Type': target.source.mime }, body: file,
         signal: AbortSignal.timeout(30_000), redirect: 'error'
@@ -193,9 +209,12 @@ document.addEventListener('submit', async event => {
       if (!response.ok) throw new Error('Tải tệp chưa thành công. Hãy thử lại.');
     }
     if (!active()) return;
+    stage = 'finalize-upload';
     await accountApi('/api/documents/sources/' + target.source.id + '/finalize', {});
+    console.info('[Quizzo Documents] Máy chủ đã xác nhận tệp tải lên',{sourceId:target.source.id});
     if (active()) await loadDocuments(notebookId);
   } catch (error) {
+    console.error('[Quizzo Documents] Thao tác thất bại',{stage,httpStatus:error.status,code:error.code});
     if (active()) notice.textContent = error.message;
   } finally { button.disabled = false; }
 });

@@ -75,6 +75,8 @@ export class DocumentWorker {
   async processNext() {
     const source = await this.queue.run('claim', null, { profile: this.profile });
     if (!source) return false;
+    console.info('[Quizzo Documents] Worker claimed',{sourceId:source.id,attempt:source.attempts});
+    let stage='read-storage';
     try {
       const profile = source.processing_profile;
       const settings = chunkSettings(profile.targetTokens, profile.overlapTokens);
@@ -87,6 +89,7 @@ export class DocumentWorker {
       if (source.processing_hash && source.processing_hash !== hash) {
         throw new GameError('Tệp đã đổi trong khi xử lý.', 409, 'DOCUMENT_SOURCE_CHANGED');
       }
+      stage='extract';
       const document = await extractStructuredDocument({ name: source.original_name, bytes, mime });
       const chunks = chunkDocument(document.blocks, settings);
       if (!chunks.length) throw new GameError('Không có nội dung để chia đoạn.', 400, 'DOCUMENT_EMPTY');
@@ -95,6 +98,7 @@ export class DocumentWorker {
         throw new GameError('Cần xử lý lại tài liệu.', 409, 'DOCUMENT_INVALID_PROFILE');
       }
       const pending = chunks.filter(chunk => !saved.has(chunk.chunk_index));
+      stage='embed';
       const embedding = this.createEmbedding(profile);
       for (let i = 0; i < pending.length; i += batchSize) {
         const batch = pending.slice(i, i + batchSize);
@@ -109,14 +113,17 @@ export class DocumentWorker {
         const rows = batch.map((chunk, index) => ({ ...chunk, embedding: result.vectors[index] }));
         if (!await this.queue.run('checkpoint', source, { chunks: rows, hash })) return true;
       }
-      await this.queue.run('ready', source, { count: chunks.length, metadata: {
+      stage='commit';
+      const completed=await this.queue.run('ready', source, { count: chunks.length, metadata: {
         title: document.title, format: document.format, chunkCount: chunks.length, warnings: document.warnings,
         embeddingModel: profile.model, embeddingDimensions: profile.dimensions, chunkingVersion: profile.chunkingVersion
       }});
+      if(completed)console.info('[Quizzo Documents] Ready',{sourceId:source.id,chunks:chunks.length});
     } catch (error) {
       const result = failure(error);
+      this.logger('[Quizzo Documents] Worker failed',{sourceId:source.id,stage,code:result.code,attempt:source.attempts});
       await this.queue.run('fail', source, result);
-      this.logger('Quizzo document processing failed', { code: result.code, attempt: source.attempts });
+
     }
     return true;
   }
