@@ -1,6 +1,11 @@
 export async function supabaseGateway(request,env,network=null,fetcher=fetch){
   const url=new URL(request.url);
   if(!env.SUPABASE_URL||!env.SUPABASE_PUBLISHABLE_KEY||!env.SUPABASE_FUNCTION_JWT)return new Response(JSON.stringify({error:'Chưa cấu hình đầy đủ Supabase.'}),{status:503,headers:{'Content-Type':'application/json'}});
+  if(request.method==='GET' && url.pathname==='/api/auth/recovery-config'){
+    // Only the browser's publishable key may be returned here.
+    if(!env.SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_'))return Response.json({error:'Thiếu khóa công khai.'},{status:503});
+    return Response.json({url:new URL(env.SUPABASE_URL).origin,key:env.SUPABASE_PUBLISHABLE_KEY},{headers:{'Cache-Control':'no-store'}});
+  }
   if(request.method!=='GET'&&request.headers.get('origin')&&request.headers.get('origin')!==url.origin)return new Response(JSON.stringify({error:'Yêu cầu phải từ cùng website.'}),{status:403,headers:{'Content-Type':'application/json'}});
   let text='';if(request.method!=='GET'&&request.method!=='HEAD')text=await request.text();
   if(text.length>100000)return new Response(JSON.stringify({error:'Nội dung quá lớn.'}),{status:413,headers:{'Content-Type':'application/json'}});

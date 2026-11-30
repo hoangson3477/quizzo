@@ -117,7 +117,7 @@ function authDialog(register = false) {
       <label for="auth-password">Mật khẩu${register ? ' (ít nhất 12 ký tự)' : ''}</label><input class="field" id="auth-password" type="password" ${register ? 'minlength="12"' : ''} maxlength="128" required autocomplete="${register ? 'new-password' : 'current-password'}">
       ${register ? `<p class="sample-note">${authProvider==='supabase'?'Supabase có thể gửi email xác nhận. Xác nhận xong, quay lại trang này để đăng nhập.':'Dùng tên đăng nhập thay cho email. Bản này chưa có khôi phục mật khẩu qua email.'}</p>` : ''}
       <p id="auth-error" class="error" role="alert"></p><button class="btn auth-submit" type="submit">${register ? 'Tạo tài khoản' : 'Đăng nhập'}</button>
-    </form><p class="auth-alternate">${register ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} <button class="text-link" data-action="${register ? 'login' : 'register'}">${register ? 'Đăng nhập' : 'Đăng ký'}</button></p>`);
+    </form>${authProvider==='supabase'?'<p class="auth-alternate"><button class="text-link" data-action="forgot-password">Quên mật khẩu?</button></p>':''}<p class="auth-alternate">${register ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} <button class="text-link" data-action="${register ? 'login' : 'register'}">${register ? 'Đăng nhập' : 'Đăng ký'}</button></p>`);
 }
 
 async function submitAuth() {

@@ -43,6 +43,7 @@ async function handleAction(button) {
       sound = !sound; button.textContent = sound ? 'Âm thanh bật' : 'Âm thanh tắt'; beep(true); break;
     case 'create': await createQuiz(); break;
     case 'edit': closeModal(); await createQuiz(id); break;
+    case 'forgot-password': recoveryDialog(); break;
     case 'login': authDialog(); break;
     case 'register': authDialog(true); break;
     case 'account': accountPanel(); break;
@@ -203,6 +204,7 @@ async function initialize() {
   }
 }
 
+openRecoveryCallback();
 initialize();
 
 document.addEventListener('change',event=>{
