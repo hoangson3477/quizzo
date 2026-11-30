@@ -8,7 +8,7 @@ import { chunkDocument, chunkSettings, maxDocumentChunks } from './document-chun
 const batchSize = 6;
 
 export function processingProfile(env) {
-  const model = modelName(env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001');
+  const model = env.QUIZZO_EMBEDDING_PROVIDER === 'lexical' ? 'quizzo-lexical-v1' : modelName(env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001');
   const dimensions = Number(env.GEMINI_EMBEDDING_DIMENSIONS || 768);
   if (!Number.isInteger(dimensions) || dimensions < 128 || dimensions > 3072) {
     throw new GameError('Số chiều embedding không hợp lệ.', 500, 'DOCUMENT_INVALID_PROFILE');
@@ -85,7 +85,7 @@ export class DocumentWorker {
       }
       const { bytes, mime } = await this.storage.read(source);
       const digest = await crypto.subtle.digest('SHA-256', bytes);
-      const hash = Buffer.from(digest).toString('hex');
+      const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,'0')).join('');
       if (source.processing_hash && source.processing_hash !== hash) {
         throw new GameError('Tệp đã đổi trong khi xử lý.', 409, 'DOCUMENT_SOURCE_CHANGED');
       }

@@ -14,7 +14,7 @@ for (const name of ['index.ts', 'deno.json']) {
   await copyFile(join(root, 'supabase/functions/quizzo-api', name), join(target, name));
 }
 const serverFiles = [
-  'accounts.mjs', 'ai-embedding.mjs', 'ai-gateway.mjs', 'ai-gemini.mjs', 'api.mjs', 'arcade.mjs', 'document-api.mjs', 'document-service.mjs',
+  'lexical-embedding.mjs', 'accounts.mjs', 'ai-embedding.mjs', 'ai-gateway.mjs', 'ai-gemini.mjs', 'api.mjs', 'arcade.mjs', 'document-api.mjs', 'document-service.mjs',
   'errors.mjs', 'gemini-http.mjs', 'library.mjs', 'learning-prompts.mjs', 'learning-tools.mjs', 'personal-study.mjs', 'notebook-chat.mjs', 'question-types.mjs', 'quizzes.mjs', 'rag-context.mjs', 'rag.mjs', 'rooms.mjs',
   'supabase-backend.mjs', 'teacher-api.mjs', 'teacher.mjs', 'vercel-identity.mjs'
 ];
